@@ -35,7 +35,7 @@ function requireIssue(data: Issue | undefined, error: unknown, status: number): 
   return data;
 }
 
-export function WorkflowActions({ issue, me }: { issue: Issue; me: PortalUser }) {
+export function WorkflowActions({ issue, me, initialAction }: { issue: Issue; me: PortalUser; initialAction?: string | null }) {
   const actions = availableActions(issue, me);
   const staff = hasRole(me, 'SUPPORT_AGENT') || hasRole(me, 'DATASOFT_ADMIN');
   const assignees = useQuery({
@@ -47,7 +47,7 @@ export function WorkflowActions({ issue, me }: { issue: Issue; me: PortalUser })
       return data;
     },
   });
-  const [choice, setChoice] = useState<Action>('accept');
+  const [choice, setChoice] = useState<Action>(() => actions.find((item) => item === initialAction) ?? 'accept');
   const [date, setDate] = useState(issue.tentative_delivery_date ?? '');
   const [later, setLater] = useState(issue.tentative_delivery_later ?? false);
   const [reason, setReason] = useState('');

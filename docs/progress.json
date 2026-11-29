@@ -38,9 +38,11 @@
     "P8-T1",
     "P8-T2",
     "P9-T1",
-    "P8-T3"
+    "P8-T3",
+    "P8-T5",
+    "P8-T4"
   ],
-  "last_updated": "2026-11-24",
+  "last_updated": "2026-11-29",
   "note": "Native Windows execution (no Docker/Codex available): tasks implemented directly with the same tests-first protocol; gates below are the native equivalents of docs/tasks.json gates.",
   "evidence": {
     "P0-T1": {
@@ -741,6 +743,47 @@
         "[follow-up] The product PATCH has a redundant is_datasoft_admin check on top of ADMIN_PERMISSIONS. This is harmless.",
         "[follow-up] Colors are global rather than per bank. This matches the task, and GET /display-colors/ exposes only IDs, keys and hex colors with no tenant data. Product and label IDs are enumerable by any authenticated user, which is low risk.",
         "[follow-up] I checked the diff, the tests and the permission checks only. I did not re-run the test suite and I did not read the frontend files. The five gates you listed all reported exit 0."
+      ]
+    },
+    "P8-T5": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 1,
+      "base": "4f98ccb2df9ea600b1991b46fdc6d072b5e63c96",
+      "follow_ups": [
+        "[follow-up] P8-T5 performance remains unverified. The five supplied gates report exit 0, but no timing is supplied for the 790-request dataset. analytics_rows loads all matching issues created through the end date and traverses their event histories in Python.",
+        "[follow-up] The new tests cover the foreign-bank filter and omission of staff-only sections. They leave the aging WIP 85th-percentile flag, response and resolution p90 and averages, and the selected-bank filter for staff without direct assertions.",
+        "[follow-up] AnalyticsView accepts arbitrarily long valid date ranges, and analytics_rows emits a cumulative-flow row for every day through the snapshot date. A very long historical range can produce an oversized response.",
+        "[follow-up] The supplied evidence omits learning.md and the generated OpenAPI diffs. Those files and the live Git status could not be independently checked."
+      ]
+    },
+    "P8-T4": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 1,
+      "base": "30c71cec57cbf6e6f5259c5e4844a48842ef7287",
+      "follow_ups": [
+        "[follow-up] The board tests exercise grouping and the hard-coded transition table. They do not exercise drag-and-drop, the keyboard selector, or whether each offered move opens the correct workflow form or calls the correct endpoint. Add integration coverage for those paths and the filter values accepted by the API.",
+        "[follow-up] Disabled board columns show the same generic message for every invalid move. Explain why the request cannot move from its current status to that destination.",
+        "[follow-up] The stages admin page leaves the down button enabled for the last stage. Clicking it sends a PATCH that leaves the ordering unchanged. Disable the button at the end of the group and cover reordering through the API.",
+        "[follow-up] Stage names are stored verbatim and copied into audit payloads. Apply the repository's sensitive-text masking before persisting either copy.",
+        "[follow-up] The review used the supplied diff, status output, requirements, implementation excerpt, security invariants, and five reported exit-zero gates. Local process startup failed, so I could not read learning.md, independently verify the working tree, or rerun the gates."
       ]
     }
   },

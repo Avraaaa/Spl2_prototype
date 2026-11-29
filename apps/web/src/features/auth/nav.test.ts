@@ -8,7 +8,7 @@ const labels = (...roles: Role[]) => navFor(u(...roles)).map(i => i.label);
 describe('navigation by role', () => {
   it('officer sees the client portal with New request', () => {
     expect(experienceOf(u('ISSUE_OFFICER'))).toBe('client');
-    expect(labels('ISSUE_OFFICER')).toEqual(['Dashboard', 'Requests', 'New request', 'Reports', 'Notifications']);
+    expect(labels('ISSUE_OFFICER')).toEqual(['Dashboard', 'Requests', 'New request', 'Reports', 'Analytics', 'Notifications']);
   });
 
   it('verifier sees Awaiting my verification, not New request', () => {
@@ -19,13 +19,13 @@ describe('navigation by role', () => {
 
   it('client nav never shows console areas', () => {
     const items = labels('ISSUE_OFFICER', 'ISSUE_VERIFIER');
-    for (const hidden of ['Tasks board', 'Admin', 'Intake queue', 'My work']) expect(items).not.toContain(hidden);
+    for (const hidden of ['Request board', 'Tasks board', 'Admin', 'Intake queue', 'My work']) expect(items).not.toContain(hidden);
   });
 
   it('support agent sees the console without Admin', () => {
     expect(experienceOf(u('SUPPORT_AGENT'))).toBe('console');
     const items = labels('SUPPORT_AGENT');
-    expect(items).toEqual(['Dashboard', 'Intake queue', 'All requests', 'My work', 'Tasks board', 'Reports']);
+    expect(items).toEqual(['Dashboard', 'Intake queue', 'All requests', 'My work', 'Request board', 'Tasks board', 'Reports', 'Analytics']);
   });
 
   it('administrator also sees Admin', () => {

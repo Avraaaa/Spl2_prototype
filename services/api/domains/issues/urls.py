@@ -22,8 +22,13 @@ from .api import (
     WorkflowAssigneesView,
     WorkflowSettingsView,
 )
+from .stages_api import BoardView, StageDetailView, StageListView, StageMoveView
 
 urlpatterns = [
+    path("issues/board/", BoardView.as_view(), name="issue-board"),
+    path("workflow/stages/", StageListView.as_view(), name="issue-stage-list"),
+    path("workflow/stages/<int:stage_id>/", StageDetailView.as_view(), name="issue-stage-detail"),
+    path("issues/<int:issue_id>/stage/", StageMoveView.as_view(), name="issue-stage-move"),
     path("issues/", IssueListView.as_view(), name="issue-list"),
     path("issues/masking-preview/", MaskPreviewView.as_view(), name="issue-masking-preview"),
     path("issues/masking-patterns/", MaskingPatternsView.as_view(), name="masking-pattern-list"),

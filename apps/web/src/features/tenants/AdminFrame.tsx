@@ -17,7 +17,7 @@ const SECTIONS = [
   { to: '/admin/intelligence', label: 'Intelligence & privacy' },
   // ANCHOR P8-T2 admin section (audit log)
   { to: '/admin/settings', label: 'Workflow settings' },
-  // ANCHOR P8-T4 admin section (stages)
+  { to: '/admin/stages', label: 'Workflow stages' },
 ];
 
 /** Administrator-only sub-navigation wrapped around each admin page. */

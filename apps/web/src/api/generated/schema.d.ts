@@ -764,6 +764,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/issues/{issue_id}/stage/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["issues_stage_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/issues/assignees/": {
         parameters: {
             query?: never;
@@ -772,6 +788,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["issues_assignees_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/issues/board/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["issues_board_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -916,6 +948,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["products_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/analytics/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reports_analytics_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1212,6 +1260,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workflow/stages/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["workflow_stages_list"];
+        put?: never;
+        post: operations["workflow_stages_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow/stages/{stage_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["workflow_stages_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["workflow_stages_partial_update"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1223,6 +1303,53 @@ export interface components {
             tentative_delivery_date?: string | null;
             /** @default false */
             tentative_delivery_later: boolean;
+        };
+        /** @description Structured analytics payload; component sections are intentionally extensible. */
+        Analytics: {
+            kpis: {
+                [key: string]: unknown;
+            };
+            created_vs_closed: {
+                [key: string]: unknown;
+            }[];
+            response_time: {
+                [key: string]: unknown;
+            };
+            resolution_time: {
+                [key: string]: unknown;
+            };
+            sla: {
+                [key: string]: unknown;
+            };
+            reopen_rate: {
+                [key: string]: unknown;
+            };
+            verification_failed_rate: {
+                [key: string]: unknown;
+            };
+            cumulative_flow: {
+                [key: string]: unknown;
+            }[];
+            cycle_time: {
+                [key: string]: unknown;
+            }[];
+            throughput: {
+                [key: string]: unknown;
+            }[];
+            aging_wip: {
+                [key: string]: unknown;
+            }[];
+            distributions: {
+                [key: string]: unknown;
+            };
+            workload?: {
+                [key: string]: number;
+            };
+            suggestion_acceptance?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
         };
         AnchorResponse: {
             anchors: {
@@ -1271,6 +1398,62 @@ export interface components {
         };
         /** @enum {unknown} */
         BlankEnum: "";
+        BoardIssue: {
+            readonly id: number;
+            reference?: string | null;
+            title?: string;
+            description?: string;
+            acceptance_criteria?: string;
+            request_type?: components["schemas"]["RequestTypeEnum"] | components["schemas"]["BlankEnum"];
+            product?: number | null;
+            readonly product_name: string | null;
+            module?: number | null;
+            priority?: components["schemas"]["PriorityEnum"] | components["schemas"]["BlankEnum"];
+            environment?: string;
+            steps_to_reproduce?: string;
+            expected_result?: string;
+            actual_result?: string;
+            related_request?: number | null;
+            readonly related_request_reference: string | null;
+            readonly related_request_title: string | null;
+            recurring_of?: number | null;
+            readonly recurring_of_reference: string | null;
+            readonly recurring_of_title: string | null;
+            readonly confirmed_label: components["schemas"]["ConfirmedLabel"] | null;
+            readonly recurring_requests: number[];
+            organization: number;
+            readonly organization_name: string;
+            readonly organization_code: string;
+            readonly created_by_name: string;
+            readonly assignee_name: string | null;
+            readonly is_overdue: boolean;
+            readonly status: components["schemas"]["WorkflowStageStatus"];
+            version?: number;
+            assignee?: number | null;
+            /** Format: date */
+            tentative_delivery_date?: string | null;
+            tentative_delivery_later?: boolean;
+            /** Format: date-time */
+            actual_delivery_at?: string | null;
+            delivery_note?: string;
+            deployment_details?: string;
+            /** Format: date-time */
+            closed_at?: string | null;
+            /** Format: date-time */
+            last_status_at?: string | null;
+            created_by: number;
+            submitted_by?: number | null;
+            /** Format: date-time */
+            submitted_at?: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            readonly events: components["schemas"]["IssueEvent"][];
+            readonly stage: number | null;
+            readonly stage_name: string | null;
+            readonly stage_color: string | null;
+        };
         ChainIntegrity: {
             valid: boolean;
             first_invalid_sequence: number | null;
@@ -1496,6 +1679,12 @@ export interface components {
             readonly updated_at: string;
             readonly events: components["schemas"]["IssueEvent"][];
         };
+        IssueBoard: {
+            stages: components["schemas"]["IssueStage"][];
+            issues: components["schemas"]["BoardIssue"][];
+            labels: components["schemas"]["ConfirmedLabel"][];
+            truncated: boolean;
+        };
         IssueEvent: {
             readonly id: number;
             actor: number;
@@ -1512,6 +1701,25 @@ export interface components {
         IssueOriginalResponse: {
             title: string;
             description: string;
+        };
+        IssueStage: {
+            readonly id: number;
+            status: components["schemas"]["WorkflowStageStatus"];
+            name: string;
+            color?: string;
+            position?: number;
+            is_active?: boolean;
+        };
+        IssueStageMoveRequest: {
+            stage: number | null;
+            version: number;
+        };
+        IssueStageRequest: {
+            status: components["schemas"]["WorkflowStageStatus"];
+            name: string;
+            color?: string;
+            position?: number;
+            is_active?: boolean;
         };
         /**
          * @description * `DRAFT` - Draft
@@ -1672,6 +1880,13 @@ export interface components {
             related_request?: number | null;
             recurring_of?: number | null;
             version?: number;
+        };
+        PatchedIssueStageRequest: {
+            status?: components["schemas"]["WorkflowStageStatus"];
+            name?: string;
+            color?: string;
+            position?: number;
+            is_active?: boolean;
         };
         PatchedLabelWriteRequest: {
             name?: string;
@@ -1914,6 +2129,8 @@ export interface components {
         WorkflowSettings: {
             reopen_days: number;
         };
+        /** @enum {string} */
+        WorkflowStageStatus: "DRAFT" | "SUBMITTED" | "ACCEPTED" | "REJECTED" | "PENDING" | "IN_PROGRESS" | "AWAITING_VERIFICATION" | "VERIFIED" | "CLOSED";
     };
     responses: never;
     parameters: never;
@@ -3327,6 +3544,33 @@ export interface operations {
             };
         };
     };
+    issues_stage_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                issue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueStageMoveRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["IssueStageMoveRequest"];
+                "multipart/form-data": components["schemas"]["IssueStageMoveRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Issue"];
+                };
+            };
+        };
+    };
     issues_assignees_list: {
         parameters: {
             query?: never;
@@ -3342,6 +3586,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowAssignee"][];
+                };
+            };
+        };
+    };
+    issues_board_retrieve: {
+        parameters: {
+            query?: {
+                assignee?: string;
+                label?: number;
+                organization?: number;
+                priority?: string;
+                request_type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueBoard"];
                 };
             };
         };
@@ -3579,6 +3848,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Product"][];
+                };
+            };
+        };
+    };
+    reports_analytics_retrieve: {
+        parameters: {
+            query?: {
+                bank?: number;
+                date_from?: string;
+                date_to?: string;
+                product?: number;
+                request_type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Analytics"];
                 };
             };
         };
@@ -4108,6 +4402,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Note"];
+                };
+            };
+        };
+    };
+    workflow_stages_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueStage"][];
+                };
+            };
+        };
+    };
+    workflow_stages_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueStageRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["IssueStageRequest"];
+                "multipart/form-data": components["schemas"]["IssueStageRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueStage"];
+                };
+            };
+        };
+    };
+    workflow_stages_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stage_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    workflow_stages_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stage_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedIssueStageRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedIssueStageRequest"];
+                "multipart/form-data": components["schemas"]["PatchedIssueStageRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssueStage"];
                 };
             };
         };

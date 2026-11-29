@@ -11,12 +11,13 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from domains.issues.models import IssueStatus
+from domains.issues.models import IssueStatus, RequestType
 from domains.tenants.models import Organization, OrganizationKind
 from domains.tenants.selectors import portal_organization
 
-from .selectors import dashboard_counts, detailed_rows, report_rows, summary_rows
+from .selectors import analytics_rows, dashboard_counts, detailed_rows, report_rows, summary_rows
 from .serializers import (
+    AnalyticsSerializer,
     DashboardCountsSerializer,
     DetailedReportRowSerializer,
     ReportBankSerializer,
@@ -167,3 +168,54 @@ class ReportBanksView(APIView):
             "name"
         )
         return Response(ReportBankSerializer(banks, many=True).data)
+
+
+class AnalyticsView(APIView):
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("date_from", OpenApiTypes.DATE),
+            OpenApiParameter("date_to", OpenApiTypes.DATE),
+            OpenApiParameter("bank", int),
+            OpenApiParameter("product", int),
+            OpenApiParameter("request_type", str),
+        ],
+        responses=AnalyticsSerializer,
+        tags=["reports"],
+    )
+    def get(self, request: Request) -> Response:
+        today = timezone.localdate()
+        try:
+            start = date.fromisoformat(request.query_params.get("date_from", f"{today.year}-01-01"))
+            end = date.fromisoformat(request.query_params.get("date_to", f"{today.year}-12-31"))
+        except ValueError as exc:
+            raise ValidationError({"date": "Use YYYY-MM-DD."}) from exc
+        if start > end:
+            raise ValidationError({"date": "Start must be on or before end."})
+        organization = portal_organization(request.user)
+        staff = bool(organization and organization.kind == OrganizationKind.DATASOFT)
+
+        def positive_id(name: str) -> int | None:
+            raw = request.query_params.get(name, "")
+            if not raw or not staff and name == "bank":
+                return None
+            try:
+                value = int(raw)
+                if value < 1:
+                    raise ValueError
+                return value
+            except ValueError as exc:
+                raise ValidationError({name: "Use a positive integer."}) from exc
+
+        request_type = request.query_params.get("request_type", "")
+        if request_type and request_type not in RequestType.values:
+            raise ValidationError({"request_type": "Invalid request type."})
+        return Response(
+            analytics_rows(
+                request.user,
+                start=start,
+                end=end,
+                bank=positive_id("bank"),
+                product=positive_id("product"),
+                request_type=request_type,
+            )
+        )
