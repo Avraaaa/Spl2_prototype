@@ -1,0 +1,1118 @@
+diff --git a/apps/web/src/api/generated/schema.d.ts b/apps/web/src/api/generated/schema.d.ts
+index d5ee378..639794c 100644
+--- a/apps/web/src/api/generated/schema.d.ts
++++ b/apps/web/src/api/generated/schema.d.ts
+@@ -924,6 +924,22 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/reports/analytics/": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["reports_analytics_retrieve"];
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
+     "/api/reports/banks/": {
+         parameters: {
+             query?: never;
+@@ -1224,6 +1240,53 @@ export interface components {
+             /** @default false */
+             tentative_delivery_later: boolean;
+         };
++        /** @description Structured analytics payload; component sections are intentionally extensible. */
++        Analytics: {
++            kpis: {
++                [key: string]: unknown;
++            };
++            created_vs_closed: {
++                [key: string]: unknown;
++            }[];
++            response_time: {
++                [key: string]: unknown;
++            };
++            resolution_time: {
++                [key: string]: unknown;
++            };
++            sla: {
++                [key: string]: unknown;
++            };
++            reopen_rate: {
++                [key: string]: unknown;
++            };
++            verification_failed_rate: {
++                [key: string]: unknown;
++            };
++            cumulative_flow: {
++                [key: string]: unknown;
++            }[];
++            cycle_time: {
++                [key: string]: unknown;
++            }[];
++            throughput: {
++                [key: string]: unknown;
++            }[];
++            aging_wip: {
++                [key: string]: unknown;
++            }[];
++            distributions: {
++                [key: string]: unknown;
++            };
++            workload?: {
++                [key: string]: number;
++            };
++            suggestion_acceptance?: {
++                [key: string]: {
++                    [key: string]: unknown;
++                };
++            };
++        };
+         AnchorResponse: {
+             anchors: {
+                 [key: string]: unknown;
+@@ -3583,6 +3646,31 @@ export interface operations {
+             };
+         };
+     };
++    reports_analytics_retrieve: {
++        parameters: {
++            query?: {
++                bank?: number;
++                date_from?: string;
++                date_to?: string;
++                product?: number;
++                request_type?: string;
++            };
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["Analytics"];
++                };
++            };
++        };
++    };
+     reports_banks_list: {
+         parameters: {
+             query?: never;
+diff --git a/apps/web/src/app/App.tsx b/apps/web/src/app/App.tsx
+index cb842f3..56dc08b 100644
+--- a/apps/web/src/app/App.tsx
++++ b/apps/web/src/app/App.tsx
+@@ -16,7 +16,7 @@ import { ProductsPage } from '../features/issues/ProductsPage';
+ import { NotificationsPage } from '../features/notifications/NotificationsPage';
+ import { ColorsAdminPage } from '../features/tenants/ColorsAdminPage';
+ import { ReportsPage } from '../features/reports/ReportsPage';
+-// ANCHOR P8-T5 imports (analytics)
++import { AnalyticsPage } from '../features/analytics/AnalyticsPage';
+ import { TasksPage } from '../features/tasks/TasksPage';
+ // ANCHOR P8-T4 imports (stages, request board)
+ import { AdminFrame, WorkflowSettingsPage } from '../features/tenants/AdminFrame';
+@@ -64,7 +64,7 @@ export function App() {
+       {/* ANCHOR P8-T4 routes (request board) */}
+       <Route path="/tasks" element={page(u => <TasksPage me={u} />)} />
+       <Route path="/reports" element={page(u => <ReportsPage me={u} />)} />
+-      {/* ANCHOR P8-T5 routes (analytics) */}
++      <Route path="/analytics" element={page(u => <AnalyticsPage me={u} />)} />
+       <Route path="/notifications" element={page(() => <NotificationsPage />)} />
+       <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
+       <Route path="/admin/users" element={page(u => <AdminFrame><UsersAdminPage me={u} /></AdminFrame>)} />
+diff --git a/apps/web/src/features/analytics/AnalyticsPage.tsx b/apps/web/src/features/analytics/AnalyticsPage.tsx
+new file mode 100644
+index 0000000..f95de6b
+--- /dev/null
++++ b/apps/web/src/features/analytics/AnalyticsPage.tsx
+@@ -0,0 +1,130 @@
++import { useState } from 'react';
++import { useQuery } from '@tanstack/react-query';
++import type { components } from '../../api/generated/schema';
++import { api } from '../../api/client';
++import { errorMessage } from '../auth/hooks';
++import type { PortalUser } from '../auth/roles';
++import { Chart, type Series } from './charts/Chart';
++import { useDisplayColors } from '../ui/useDisplayColors';
++import { displayColor } from '../ui/colors';
++import './analytics.css';
++
++type Analytics = components['schemas']['Analytics'];
++type Filters = { date_from: string; date_to: string; bank: string; product: string; request_type: string };
++type RecordValue = Record<string, unknown>;
++
++function yearRange() {
++  const year = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Dhaka', year: 'numeric' }).format(new Date()));
++  return { date_from: `${year}-01-01`, date_to: `${year}-12-31`, bank: '', product: '', request_type: '' };
++}
++const record = (value: unknown): RecordValue => value && typeof value === 'object' ? value as RecordValue : {};
++const number = (value: unknown) => typeof value === 'number' ? value : 0;
++const labelsOf = (rows: unknown[], field: string) => rows.map((row) => String(record(row)[field] ?? ''));
++
++export function AnalyticsPage({ me }: { me: PortalUser }) {
++  const staff = me.organization.kind === 'DATASOFT';
++  const [filters, setFilters] = useState<Filters>(yearRange);
++  const colors = useDisplayColors();
++  const query = {
++    date_from: filters.date_from,
++    date_to: filters.date_to,
++    ...(staff && filters.bank ? { bank: Number(filters.bank) } : {}),
++    ...(filters.product ? { product: Number(filters.product) } : {}),
++    ...(filters.request_type ? { request_type: filters.request_type } : {}),
++  };
++  const analytics = useQuery({
++    queryKey: ['analytics', query],
++    queryFn: async () => {
++      const { data, error } = await api.GET('/api/reports/analytics/', { params: { query } });
++      if (!data) throw new Error(errorMessage(error));
++      return data as Analytics;
++    },
++  });
++  const banks = useQuery({ queryKey: ['report', 'banks'], queryFn: async () => {
++    const { data, error } = await api.GET('/api/reports/banks/');
++    if (!data) throw new Error(errorMessage(error));
++    return data;
++  }, enabled: staff });
++  const products = useQuery({ queryKey: ['products'], queryFn: async () => {
++    const { data, error } = await api.GET('/api/products/');
++    if (!data) throw new Error(errorMessage(error));
++    return data;
++  } });
++  const data = analytics.data;
++  const statusColors = record(colors.data?.statuses);
++  const typeColors = record(colors.data?.request_types);
++  const labelColors = record(colors.data?.labels);
++  const productColors = record(colors.data?.products);
++  const statusOrder = ['SUBMITTED', 'ACCEPTED', 'REJECTED', 'PENDING', 'IN_PROGRESS', 'AWAITING_VERIFICATION', 'VERIFIED', 'CLOSED'];
++  const cumulative = (data?.cumulative_flow ?? []) as unknown as RecordValue[];
++  const cumulativeLabels = labelsOf(cumulative, 'period');
++  const cumulativeSeries: Series[] = statusOrder.map((status) => ({ label: status.replaceAll('_', ' '), color: displayColor(String(statusColors[status] ?? '')), values: cumulative.map((row) => number(row[status])) }));
++  const createdClosed = (data?.created_vs_closed ?? []) as unknown as RecordValue[];
++  const distribution = record(data?.distributions);
++  const statusCounts = record(distribution.status);
++  const typeCounts = record(distribution.type);
++  const priorities = record(distribution.priority);
++  const backlog = number(record(data?.kpis).open_backlog);
++  const periods = cumulativeLabels;
++  const change = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((current) => ({ ...current, [key]: value }));
++  const weekly = (key: string): Series => ({ label: key, color: key === 'created' ? '#2563EB' : key === 'closed' ? '#14B8A6' : '#7C3AED', values: createdClosed.map((row) => number(row[key])) });
++  const cycle = (data?.cycle_time ?? []) as unknown as RecordValue[];
++  const aging = (data?.aging_wip ?? []) as unknown as RecordValue[];
++  const distributions = Object.entries({ status: statusCounts, type: typeCounts, priority: priorities, ...(staff && distribution.bank ? { bank: record(distribution.bank) } : {}), product: record(distribution.product), label: record(distribution.label) });
++  const distributionColor = (group: string, label: string, index: number) => {
++    const colorMap = group === 'status' ? statusColors : group === 'type' ? typeColors : group === 'label' ? labelColors : group === 'product' ? productColors : {};
++    return displayColor(String(colorMap[label] ?? ['#2563EB', '#14B8A6', '#F59E0B', '#7C3AED'][index % 4]));
++  };
++
++  return <section className="analytics-page">
++    <header className="analytics-heading"><div><p className="eyebrow">SERVICE PERFORMANCE</p><h1>Analytics</h1><p className="muted">Request flow, service levels and delivery health for the selected period.</p></div></header>
++    <div className="analytics-filters" aria-label="Analytics filters">
++      <label>From<input aria-label="Date from" type="date" value={filters.date_from} onChange={(event) => change('date_from', event.target.value)} /></label>
++      <label>Through<input aria-label="Date to" type="date" value={filters.date_to} onChange={(event) => change('date_to', event.target.value)} /></label>
++      {staff && <label>Bank<select aria-label="Analytics bank" value={filters.bank} onChange={(event) => change('bank', event.target.value)}><option value="">All banks</option>{banks.data?.map((bank) => <option key={bank.id} value={bank.id}>{bank.name}</option>)}</select></label>}
++      <label>Product<select aria-label="Analytics product" value={filters.product} onChange={(event) => change('product', event.target.value)}><option value="">All products</option>{products.data?.map((product) => <option key={product.id} value={product.id}>{product.name}</option>)}</select></label>
++      <label>Request type<select aria-label="Analytics request type" value={filters.request_type} onChange={(event) => change('request_type', event.target.value)}><option value="">All types</option>{['BUG', 'CHANGE', 'FEATURE', 'SUPPORT'].map((type) => <option key={type} value={type}>{type}</option>)}</select></label>
++    </div>
++    {analytics.isError && <p className="alert error" role="alert">{analytics.error.message}</p>}
++    {analytics.isPending ? <p>Loading analytics…</p> : data && <>
++      <div className="analytics-kpis">
++        <Kpi label="Open backlog" value={backlog.toLocaleString()} note="Requests still in progress" />
++        <Kpi label="Median first response" value={`${number(record(data.response_time).overall && record(record(data.response_time).overall).median).toLocaleString()} h`} note="Submitted to intake decision" />
++        <Kpi label="Median resolution" value={`${number(record(record(data.resolution_time).overall).median).toLocaleString()} h`} note="Submitted to closure" />
++        <Kpi label="On-time delivery" value={`${number(record(data.kpis).on_time_delivery_percent)}%`} note="Delivered by tentative date" />
++        <Kpi label="Reopen rate" value={`${number(record(data.kpis).reopen_rate_percent)}%`} note="Closed requests reopened" />
++      </div>
++      <div className="analytics-grid">
++        <Chart title="Created vs closed" labels={labelsOf(createdClosed, 'period')} series={[weekly('created'), weekly('closed')]} kind="bar" />
++        <Chart title="Open backlog by week" labels={labelsOf(createdClosed, 'period')} series={[weekly('open_backlog')]} kind="area" />
++        <Chart title="Cumulative flow" labels={periods} series={cumulativeSeries} kind="stackedArea" height={230} />
++        <Chart title="Weekly throughput" labels={labelsOf((data.throughput ?? []) as unknown as RecordValue[], 'period')} series={[{ label: 'Closed', color: '#0F766E', values: ((data.throughput ?? []) as unknown as RecordValue[]).map((row) => number(row.count)) }]} kind="area" />
++        {distributions.map(([group, values]) => {
++          const names = Object.keys(values);
++          return <Chart key={group} title={`Requests by ${group}`} labels={names} series={[{ label: 'Requests', color: '#2563EB', colors: names.map((name, index) => distributionColor(group, name, index)), values: Object.values(values).map(number) }]} kind="bar" />;
++        })}
++        <Chart title="Cycle time per closed request (days)" labels={cycle.map((row) => String(row.id))} series={[{ label: 'Days', color: '#7C3AED', values: cycle.map((row) => number(row.cycle_days)) }]} kind="scatter" />
++      </div>
++      <div className="analytics-grid">
++        {distributions.map(([title, values]) => <div className="analytics-card" key={title}><h2>By {title}</h2><table><tbody>{Object.entries(values).map(([label, value], index) => <tr key={label}><th><i className="analytics-swatch" style={{ backgroundColor: distributionColor(title, label, index) }} />{label.replaceAll('_', ' ')}</th><td>{number(value).toLocaleString()}</td></tr>)}</tbody></table></div>)}
++        <div className="analytics-card"><h2>Aging work in progress</h2>{aging.length ? <table><thead><tr><th>Request</th><th>Status</th><th>Days</th><th>Age flag</th></tr></thead><tbody>{aging.map((row) => <tr key={String(row.id)}><th>{String(row.id)}</th><td>{String(row.status).replaceAll('_', ' ')}</td><td>{number(row.days)}</td><td>{row.above_85th_percentile ? 'Above 85th percentile' : '—'}</td></tr>)}</tbody></table> : <p className="muted">No open work in this period.</p>}</div>
++        <div className="analytics-card"><h2>Service levels</h2><p>First response: {number(record(data.sla).response_met)} met · {number(record(data.sla).response_breached)} breached</p><p>Delivery: {number(record(data.sla).delivery_on_time)} on time · {number(record(data.sla).delivery_late)} late</p><p>Verification failed: {number(record(data.verification_failed_rate).failed)}</p></div>
++        {staff && <div className="analytics-card"><h2>Workload by assignee</h2><Breakdown values={record(data.workload)} /><h2>Suggestion feedback</h2><Breakdown values={record(data.suggestion_acceptance)} /></div>}
++      </div>
++    </>}
++  </section>;
++}
++
++function Kpi({ label, value, note }: { label: string; value: string; note: string }) {
++  return <article className="analytics-kpi"><span>{label}</span><strong>{value}</strong><small>{note}</small></article>;
++}
++
++function Breakdown({ values }: { values: RecordValue }) {
++  return <table><tbody>{Object.entries(values).map(([key, value]) => {
++    const nested = record(value);
++    const text = Object.keys(nested).length
++      ? `${number(nested.accepted)} accepted · ${number(nested.rejected)} rejected · ${number(nested.rate_percent)}%`
++      : number(value).toLocaleString();
++    return <tr key={key}><th>{key.replaceAll('_', ' ')}</th><td>{text}</td></tr>;
++  })}</tbody></table>;
++}
+diff --git a/apps/web/src/features/analytics/analytics.css b/apps/web/src/features/analytics/analytics.css
+new file mode 100644
+index 0000000..e9f88ed
+--- /dev/null
++++ b/apps/web/src/features/analytics/analytics.css
+@@ -0,0 +1,32 @@
++.analytics-page { display: grid; gap: 1.25rem; min-width: 0; }
++.analytics-heading h1 { margin: .15rem 0; }
++.analytics-heading .eyebrow { color: #64748b; font-size: .75rem; font-weight: 700; letter-spacing: .12em; }
++.analytics-filters, .analytics-kpis, .analytics-grid { display: grid; gap: .85rem; }
++.analytics-filters { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); padding: 1rem; border: 1px solid #dbe2ea; border-radius: .75rem; background: #fff; }
++.analytics-filters label { display: grid; gap: .35rem; color: #475569; font-size: .85rem; font-weight: 600; }
++.analytics-filters input, .analytics-filters select { box-sizing: border-box; width: 100%; min-height: 2.5rem; padding: .45rem .6rem; border: 1px solid #cbd5e1; border-radius: .45rem; background: #fff; color: #0f172a; }
++.analytics-kpis { grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); }
++.analytics-kpi, .analytics-chart, .analytics-card { min-width: 0; margin: 0; padding: 1rem; border: 1px solid #dbe2ea; border-radius: .75rem; background: #fff; box-shadow: 0 1px 2px #0f172a0a; }
++.analytics-kpi { display: grid; gap: .4rem; }
++.analytics-kpi > span { color: #475569; font-size: .82rem; font-weight: 600; }
++.analytics-kpi strong { color: #0f172a; font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.15; }
++.analytics-kpi small { color: #64748b; }
++.analytics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
++.analytics-chart { overflow: hidden; }
++.analytics-chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .75rem; align-items: baseline; }
++.analytics-chart h3, .analytics-card h2 { margin: 0 0 .85rem; font-size: 1rem; }
++.analytics-legend { display: flex; flex-wrap: wrap; gap: .65rem; color: #475569; font-size: .75rem; }
++.analytics-legend span { display: inline-flex; align-items: center; gap: .3rem; }
++.analytics-legend i { width: .65rem; height: .65rem; border-radius: 2px; }
++.analytics-chart svg { display: block; width: 100%; height: auto; overflow: visible; }
++.chart-grid { stroke: #e2e8f0; stroke-width: 1; }
++.chart-axis { fill: #64748b; font-size: 10px; }
++.analytics-chart circle:focus, .analytics-chart rect:focus { outline: 2px solid #0f172a; outline-offset: 2px; }
++.analytics-card { overflow-x: auto; }
++.analytics-card table { width: 100%; border-collapse: collapse; font-size: .88rem; }
++.analytics-card th, .analytics-card td { padding: .45rem .35rem; border-bottom: 1px solid #edf1f5; text-align: left; }
++.analytics-swatch { display: inline-block; width: .65rem; height: .65rem; margin-right: .45rem; border-radius: 2px; vertical-align: middle; }
++.analytics-card td { text-align: right; font-variant-numeric: tabular-nums; }
++.visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
++@media (max-width: 700px) { .analytics-grid { grid-template-columns: minmax(0, 1fr); } .analytics-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
++@media (max-width: 380px) { .analytics-kpis { grid-template-columns: minmax(0, 1fr); } .analytics-filters { grid-template-columns: minmax(0, 1fr); } }
+diff --git a/apps/web/src/features/analytics/analytics.test.ts b/apps/web/src/features/analytics/analytics.test.ts
+new file mode 100644
+index 0000000..7568bb2
+--- /dev/null
++++ b/apps/web/src/features/analytics/analytics.test.ts
+@@ -0,0 +1,21 @@
++import { describe, expect, it } from 'vitest';
++import { dataToPath, percentile, scaleLinear } from './helpers';
++
++describe('analytics chart helpers', () => {
++  it('scales values into a chart range', () => {
++    const scale = scaleLinear([0, 10], [100, 0]);
++    expect(scale(0)).toBe(100);
++    expect(scale(5)).toBe(50);
++    expect(scale(10)).toBe(0);
++  });
++
++  it('calculates percentile with interpolation', () => {
++    expect(percentile([1, 2, 3, 4], 0.5)).toBe(2.5);
++    expect(percentile([], 0.85)).toBe(0);
++  });
++
++  it('creates SVG path data from points', () => {
++    expect(dataToPath([{ x: 1, y: 2 }, { x: 4, y: 6 }])).toBe('M1,2 L4,6');
++    expect(dataToPath([])).toBe('');
++  });
++});
+diff --git a/apps/web/src/features/analytics/charts/Chart.tsx b/apps/web/src/features/analytics/charts/Chart.tsx
+new file mode 100644
+index 0000000..f5bdad5
+--- /dev/null
++++ b/apps/web/src/features/analytics/charts/Chart.tsx
+@@ -0,0 +1,46 @@
++import { dataToPath, scaleLinear } from '../helpers';
++
++export type Series = { label: string; color: string; values: number[]; colors?: string[] };
++type ChartProps = { title: string; labels: string[]; series: Series[]; kind?: 'line' | 'area' | 'stackedArea' | 'bar' | 'stackedBar' | 'scatter'; height?: number };
++
++export function Chart({ title, labels, series, kind = 'line', height = 190 }: ChartProps) {
++  const width = 640;
++  const pad = { left: 42, right: 14, top: 18, bottom: 38 };
++  const plotW = width - pad.left - pad.right;
++  const plotH = height - pad.top - pad.bottom;
++  const maxValue = kind === 'stackedArea' || kind === 'stackedBar'
++    ? Math.max(1, ...labels.map((_, index) => series.reduce((sum, item) => sum + (item.values[index] ?? 0), 0)))
++    : Math.max(1, ...series.flatMap((item) => item.values));
++  const y = scaleLinear([0, maxValue], [pad.top + plotH, pad.top]);
++  const x = (index: number) => pad.left + (labels.length <= 1 ? plotW / 2 : (index / (labels.length - 1)) * plotW);
++  const grid = [0, 0.25, 0.5, 0.75, 1];
++  const description = series.map((item) => `${item.label}: ${item.values.join(', ')}`).join('; ');
++  return (
++    <figure className="analytics-chart">
++      <figcaption><h3>{title}</h3><div className="analytics-legend">{series.map((item) => <span key={item.label}><i style={{ backgroundColor: item.color }} />{item.label}</span>)}</div></figcaption>
++      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title}. ${description}`}>
++        {grid.map((fraction) => {
++          const gy = pad.top + fraction * plotH;
++          return <g key={fraction}><line x1={pad.left} x2={width - pad.right} y1={gy} y2={gy} className="chart-grid" /><text x={pad.left - 7} y={gy + 4} textAnchor="end" className="chart-axis">{Math.round(maxValue * (1 - fraction))}</text></g>;
++        })}
++        {kind === 'bar' || kind === 'stackedBar' ? series.map((item, sIndex) => item.values.map((value, index) => {
++          const slot = plotW / Math.max(labels.length, 1);
++          const barWidth = kind === 'stackedBar' ? slot * .58 : slot * .72 / series.length;
++          const stackBase = kind === 'stackedBar' ? series.slice(0, sIndex).reduce((sum, before) => sum + (before.values[index] ?? 0), 0) : 0;
++          const xx = kind === 'stackedBar' ? x(index) - barWidth / 2 : pad.left + slot * index + (slot - barWidth * series.length) / 2 + barWidth * sIndex;
++          const yy = y(stackBase + value);
++          return <rect key={`${item.label}-${index}`} x={xx} y={yy} width={barWidth} height={Math.max(0, y(stackBase) - yy)} fill={item.colors?.[index] ?? item.color} tabIndex={0}><title>{`${labels[index]} · ${item.label}: ${value}`}</title></rect>;
++        })) : series.map((item, seriesIndex) => {
++          const base = kind === 'stackedArea' ? labels.map((_, index) => series.slice(0, seriesIndex).reduce((sum, previous) => sum + (previous.values[index] ?? 0), 0)) : labels.map(() => 0);
++          const pts = item.values.map((value, index) => ({ x: x(index), y: y(base[index] + value) }));
++          const path = dataToPath(pts);
++          const lower = base.map((value, index) => `L${x(index)},${y(value)}`).join(' ');
++          const area = `${path} ${lower} Z`;
++          return <g key={item.label}>{(kind === 'area' || kind === 'stackedArea') && <path d={area} fill={item.color} opacity=".16" />}{kind === 'scatter' ? pts.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r="4" fill={item.color} tabIndex={0}><title>{`${labels[index]}: ${item.values[index]}`}</title></circle>) : <path d={path} fill="none" stroke={item.color} strokeWidth="2.5" />}{pts.map((point, index) => <circle key={index} cx={point.x} cy={point.y} r="3" fill={item.color} tabIndex={0}><title>{`${labels[index]} · ${item.label}: ${item.values[index]}`}</title></circle>)}</g>;
++        })}
++        {labels.map((label, index) => labels.length < 13 || index % Math.ceil(labels.length / 12) === 0 ? <text key={`${label}-${index}`} x={x(index)} y={height - 10} textAnchor="middle" className="chart-axis">{label.slice(5)}</text> : null)}
++      </svg>
++      <table className="visually-hidden"><caption>{title} data</caption><thead><tr><th>Period</th>{series.map((item) => <th key={item.label}>{item.label}</th>)}</tr></thead><tbody>{labels.map((label, index) => <tr key={label}><th>{label}</th>{series.map((item) => <td key={item.label}>{item.values[index] ?? 0}</td>)}</tr>)}</tbody></table>
++    </figure>
++  );
++}
+diff --git a/apps/web/src/features/analytics/helpers.ts b/apps/web/src/features/analytics/helpers.ts
+new file mode 100644
+index 0000000..df02856
+--- /dev/null
++++ b/apps/web/src/features/analytics/helpers.ts
+@@ -0,0 +1,19 @@
++export type Point = { x: number; y: number };
++
++export function scaleLinear(domain: [number, number], range: [number, number]) {
++  const [d0, d1] = domain;
++  const [r0, r1] = range;
++  return (value: number) => (d0 === d1 ? (r0 + r1) / 2 : r0 + ((value - d0) / (d1 - d0)) * (r1 - r0));
++}
++
++export function percentile(values: number[], fraction: number): number {
++  if (!values.length) return 0;
++  const sorted = [...values].sort((a, b) => a - b);
++  const position = Math.max(0, Math.min(1, fraction)) * (sorted.length - 1);
++  const low = Math.floor(position);
++  return sorted[low] + (sorted[Math.min(low + 1, sorted.length - 1)] - sorted[low]) * (position - low);
++}
++
++export function dataToPath(points: Point[]): string {
++  return points.map(({ x, y }, index) => `${index ? 'L' : 'M'}${x},${y}`).join(' ');
++}
+diff --git a/apps/web/src/features/auth/nav.ts b/apps/web/src/features/auth/nav.ts
+index 2f123cc..b3e4533 100644
+--- a/apps/web/src/features/auth/nav.ts
++++ b/apps/web/src/features/auth/nav.ts
+@@ -19,7 +19,7 @@ export function navFor(user: RoleHolder): NavItem[] {
+       // ANCHOR P8-T4 console nav (request board)
+       { to: '/tasks', label: 'Tasks board' },
+       { to: '/reports', label: 'Reports' },
+-      // ANCHOR P8-T5 console nav (analytics)
++      { to: '/analytics', label: 'Analytics' },
+     ];
+     if (hasRole(user, 'DATASOFT_ADMIN')) items.push({ to: '/admin', label: 'Admin' });
+     return items;
+@@ -31,7 +31,7 @@ export function navFor(user: RoleHolder): NavItem[] {
+   if (hasRole(user, 'ISSUE_OFFICER')) items.push({ to: '/issues/new', label: 'New request' });
+   if (hasRole(user, 'ISSUE_VERIFIER')) items.push({ to: '/awaiting', label: 'Awaiting my verification', badge: 'awaiting' });
+   items.push({ to: '/reports', label: 'Reports' });
+-  // ANCHOR P8-T5 client nav (analytics)
++  items.push({ to: '/analytics', label: 'Analytics' });
+   items.push({ to: '/notifications', label: 'Notifications', badge: 'unread' });
+   return items;
+ }
+diff --git a/contracts/openapi.yaml b/contracts/openapi.yaml
+index 09670c7..691b62a 100644
+--- a/contracts/openapi.yaml
++++ b/contracts/openapi.yaml
+@@ -1725,6 +1725,43 @@ paths:
+                 items:
+                   $ref: '#/components/schemas/Product'
+           description: ''
++  /api/reports/analytics/:
++    get:
++      operationId: reports_analytics_retrieve
++      parameters:
++      - in: query
++        name: bank
++        schema:
++          type: integer
++      - in: query
++        name: date_from
++        schema:
++          type: string
++          format: date
++      - in: query
++        name: date_to
++        schema:
++          type: string
++          format: date
++      - in: query
++        name: product
++        schema:
++          type: integer
++      - in: query
++        name: request_type
++        schema:
++          type: string
++      tags:
++      - reports
++      security:
++      - cookieAuth: []
++      responses:
++        '200':
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/Analytics'
++          description: ''
+   /api/reports/banks/:
+     get:
+       operationId: reports_banks_list
+@@ -2317,6 +2354,79 @@ components:
+           default: false
+       required:
+       - version
++    Analytics:
++      type: object
++      description: Structured analytics payload; component sections are intentionally
++        extensible.
++      properties:
++        kpis:
++          type: object
++          additionalProperties: {}
++        created_vs_closed:
++          type: array
++          items:
++            type: object
++            additionalProperties: {}
++        response_time:
++          type: object
++          additionalProperties: {}
++        resolution_time:
++          type: object
++          additionalProperties: {}
++        sla:
++          type: object
++          additionalProperties: {}
++        reopen_rate:
++          type: object
++          additionalProperties: {}
++        verification_failed_rate:
++          type: object
++          additionalProperties: {}
++        cumulative_flow:
++          type: array
++          items:
++            type: object
++            additionalProperties: {}
++        cycle_time:
++          type: array
++          items:
++            type: object
++            additionalProperties: {}
++        throughput:
++          type: array
++          items:
++            type: object
++            additionalProperties: {}
++        aging_wip:
++          type: array
++          items:
++            type: object
++            additionalProperties: {}
++        distributions:
++          type: object
++          additionalProperties: {}
++        workload:
++          type: object
++          additionalProperties:
++            type: integer
++        suggestion_acceptance:
++          type: object
++          additionalProperties:
++            type: object
++            additionalProperties: {}
++      required:
++      - aging_wip
++      - created_vs_closed
++      - cumulative_flow
++      - cycle_time
++      - distributions
++      - kpis
++      - reopen_rate
++      - resolution_time
++      - response_time
++      - sla
++      - throughput
++      - verification_failed_rate
+     AnchorResponse:
+       type: object
+       properties:
+diff --git a/services/api/domains/reports/api.py b/services/api/domains/reports/api.py
+index f6004be..b12895a 100644
+--- a/services/api/domains/reports/api.py
++++ b/services/api/domains/reports/api.py
+@@ -11,12 +11,13 @@ from rest_framework.request import Request
+ from rest_framework.response import Response
+ from rest_framework.views import APIView
+ 
+-from domains.issues.models import IssueStatus
++from domains.issues.models import IssueStatus, RequestType
+ from domains.tenants.models import Organization, OrganizationKind
+ from domains.tenants.selectors import portal_organization
+ 
+-from .selectors import dashboard_counts, detailed_rows, report_rows, summary_rows
++from .selectors import analytics_rows, dashboard_counts, detailed_rows, report_rows, summary_rows
+ from .serializers import (
++    AnalyticsSerializer,
+     DashboardCountsSerializer,
+     DetailedReportRowSerializer,
+     ReportBankSerializer,
+@@ -167,3 +168,54 @@ class ReportBanksView(APIView):
+             "name"
+         )
+         return Response(ReportBankSerializer(banks, many=True).data)
++
++
++class AnalyticsView(APIView):
++    @extend_schema(
++        parameters=[
++            OpenApiParameter("date_from", OpenApiTypes.DATE),
++            OpenApiParameter("date_to", OpenApiTypes.DATE),
++            OpenApiParameter("bank", int),
++            OpenApiParameter("product", int),
++            OpenApiParameter("request_type", str),
++        ],
++        responses=AnalyticsSerializer,
++        tags=["reports"],
++    )
++    def get(self, request: Request) -> Response:
++        today = timezone.localdate()
++        try:
++            start = date.fromisoformat(request.query_params.get("date_from", f"{today.year}-01-01"))
++            end = date.fromisoformat(request.query_params.get("date_to", f"{today.year}-12-31"))
++        except ValueError as exc:
++            raise ValidationError({"date": "Use YYYY-MM-DD."}) from exc
++        if start > end:
++            raise ValidationError({"date": "Start must be on or before end."})
++        organization = portal_organization(request.user)
++        staff = bool(organization and organization.kind == OrganizationKind.DATASOFT)
++
++        def positive_id(name: str) -> int | None:
++            raw = request.query_params.get(name, "")
++            if not raw or not staff and name == "bank":
++                return None
++            try:
++                value = int(raw)
++                if value < 1:
++                    raise ValueError
++                return value
++            except ValueError as exc:
++                raise ValidationError({name: "Use a positive integer."}) from exc
++
++        request_type = request.query_params.get("request_type", "")
++        if request_type and request_type not in RequestType.values:
++            raise ValidationError({"request_type": "Invalid request type."})
++        return Response(
++            analytics_rows(
++                request.user,
++                start=start,
++                end=end,
++                bank=positive_id("bank"),
++                product=positive_id("product"),
++                request_type=request_type,
++            )
++        )
+diff --git a/services/api/domains/reports/selectors.py b/services/api/domains/reports/selectors.py
+index 6c6c9f0..15ea778 100644
+--- a/services/api/domains/reports/selectors.py
++++ b/services/api/domains/reports/selectors.py
+@@ -8,6 +8,7 @@ from django.utils import timezone
+ 
+ from domains.issues.models import Issue, IssueStatus, Priority
+ from domains.products.models import ResponseDuePeriod
++from domains.search.models import IssueLabelSelection, SuggestionFeedback
+ from domains.tenants.models import OrganizationKind
+ from domains.tenants.selectors import authorized_rows, portal_organization
+ 
+@@ -201,3 +202,315 @@ def dashboard_counts(user) -> dict:
+             for row in issues.order_by().values("organization__name").annotate(count=Count("pk"))
+         }
+     return result
++
++
++def analytics_rows(
++    user,
++    *,
++    start: date,
++    end: date,
++    bank: int | None = None,
++    product: int | None = None,
++    request_type: str = "",
++) -> dict:
++    """Build tenant-scoped service desk and Kanban metrics for a bounded date window."""
++    organization = portal_organization(user)
++    staff = bool(organization and organization.kind == OrganizationKind.DATASOFT)
++    issues = scoped_issues(user).filter(created_at__date__gte=start, created_at__date__lte=end)
++    if staff and bank is not None:
++        issues = issues.filter(organization_id=bank)
++    if product is not None:
++        issues = issues.filter(product_id=product)
++    if request_type:
++        issues = issues.filter(request_type=request_type)
++    issues = issues.select_related("organization", "assignee", "product").prefetch_related(
++        "events", "label_selection__label"
++    )
++    issue_list = list(issues)
++    today = timezone.localdate()
++    by_status: dict[str, int] = {}
++    by_type: dict[str, int] = {}
++    by_priority: dict[str, int] = {}
++    by_product: dict[str, int] = {}
++    by_label: dict[str, int] = {}
++    by_bank: dict[str, int] = {}
++    workload: dict[str, int] = {}
++    created: dict[str, int] = {}
++    closed: dict[str, int] = {}
++    weekly_throughput: dict[str, int] = {}
++    times_response: list[float] = []
++    times_resolution: list[float] = []
++    per_priority: dict[str, list[float]] = {}
++    per_type: dict[str, list[float]] = {}
++    resolution_priority: dict[str, list[float]] = {}
++    resolution_type: dict[str, list[float]] = {}
++    cycle: list[dict] = []
++    delivery_met = delivery_late = response_met = response_breached = 0
++    reopened = verification_failed = 0
++    status_events: dict[str, list[tuple[date, str]]] = {}
++    aging: list[dict] = []
++    open_statuses = {
++        IssueStatus.SUBMITTED,
++        IssueStatus.ACCEPTED,
++        IssueStatus.PENDING,
++        IssueStatus.IN_PROGRESS,
++        IssueStatus.AWAITING_VERIFICATION,
++        IssueStatus.VERIFIED,
++    }
++    for issue in issue_list:
++        by_status[issue.status] = by_status.get(issue.status, 0) + 1
++        if issue.request_type:
++            by_type[issue.request_type] = by_type.get(issue.request_type, 0) + 1
++        if issue.priority:
++            by_priority[issue.priority] = by_priority.get(issue.priority, 0) + 1
++        if issue.product:
++            by_product[issue.product.name] = by_product.get(issue.product.name, 0) + 1
++        if staff:
++            by_bank[issue.organization.name] = by_bank.get(issue.organization.name, 0) + 1
++            if issue.assignee:
++                name = issue.assignee.get_username()
++                workload[name] = workload.get(name, 0) + int(issue.status in open_statuses)
++        try:
++            label = issue.label_selection.label
++        except IssueLabelSelection.DoesNotExist:
++            label = None
++        if label:
++            by_label[label.name] = by_label.get(label.name, 0) + 1
++        created_day = timezone.localtime(issue.created_at).date()
++        created_week = (created_day - timedelta(days=created_day.weekday())).isoformat()
++        created[created_week] = created.get(created_week, 0) + 1
++        status_events[issue.pk] = [(created_day, IssueStatus.DRAFT)]
++        close_event_seen = False
++        for event in issue.events.all():
++            day = timezone.localtime(event.created_at).date()
++            status_events[issue.pk].append((day, event.to_status))
++            if event.kind == "CLOSED":
++                close_event_seen = True
++                closed_week = (day - timedelta(days=day.weekday())).isoformat()
++                closed[closed_week] = closed.get(closed_week, 0) + 1
++                weekly_throughput[closed_week] = weekly_throughput.get(closed_week, 0) + 1
++            if event.kind == "REOPENED":
++                reopened += 1
++            if event.kind == "VERIFICATION_FAILED":
++                verification_failed += 1
++        event_times = {event.kind: event.created_at for event in issue.events.all()}
++        if issue.closed_at and not close_event_seen:
++            closed_day = timezone.localtime(issue.closed_at).date()
++            closed_week = (closed_day - timedelta(days=closed_day.weekday())).isoformat()
++            closed[closed_week] = closed.get(closed_week, 0) + 1
++            weekly_throughput[closed_week] = weekly_throughput.get(closed_week, 0) + 1
++        first_response = event_times.get("ACCEPTED") or event_times.get("REJECTED")
++        if issue.submitted_at and first_response:
++            hours = max(0.0, (first_response - issue.submitted_at).total_seconds() / 3600)
++            times_response.append(hours)
++            per_priority.setdefault(issue.priority or "Unspecified", []).append(hours)
++            per_type.setdefault(issue.request_type or "Unspecified", []).append(hours)
++            if response_due_date(issue) >= timezone.localtime(first_response).date():
++                response_met += 1
++            else:
++                response_breached += 1
++        if issue.actual_delivery_at and issue.tentative_delivery_date:
++            if timezone.localtime(issue.actual_delivery_at).date() <= issue.tentative_delivery_date:
++                delivery_met += 1
++            else:
++                delivery_late += 1
++        if issue.submitted_at and issue.closed_at:
++            hours = max(0.0, (issue.closed_at - issue.submitted_at).total_seconds() / 3600)
++            times_resolution.append(hours)
++            resolution_priority.setdefault(issue.priority or "Unspecified", []).append(hours)
++            resolution_type.setdefault(issue.request_type or "Unspecified", []).append(hours)
++        started = event_times.get("STARTED")
++        delivered = event_times.get("DELIVERED")
++        if started and delivered and issue.status == IssueStatus.CLOSED:
++            cycle.append(
++                {
++                    "id": issue.reference or str(issue.pk),
++                    "cycle_days": round((delivered - started).total_seconds() / 86400, 2),
++                }
++            )
++        if issue.status in open_statuses:
++            updated = issue.last_status_at or issue.updated_at
++            days = max(0, (today - timezone.localtime(updated).date()).days)
++            aging.append(
++                {"id": issue.reference or str(issue.pk), "status": issue.status, "days": days}
++            )
++
++    def stats(values: list[float]) -> dict:
++        ordered = sorted(values)
++
++        def quantile(q: float) -> float:
++            if not ordered:
++                return 0.0
++            pos = (len(ordered) - 1) * q
++            low = int(pos)
++            high = min(low + 1, len(ordered) - 1)
++            return round(ordered[low] + (ordered[high] - ordered[low]) * (pos - low), 2)
++
++        return {
++            "median": quantile(0.5),
++            "p90": quantile(0.9),
++            "average": round(sum(ordered) / len(ordered), 2) if ordered else 0.0,
++        }
++
++    by_day_status: dict[str, dict[str, int]] = {}
++    cursor = start
++    while cursor <= end:
++        by_day_status[cursor.isoformat()] = {status: 0 for status in IssueStatus.values}
++        cursor += timedelta(days=1)
++    for issue in issue_list:
++        state = IssueStatus.DRAFT
++        transitions = sorted(status_events[issue.pk], key=lambda pair: pair[0])
++        for day in by_day_status:
++            target = date.fromisoformat(day)
++            for event_day, status in transitions:
++                if event_day <= target:
++                    state = status
++            by_day_status[day][state] += 1
++    for status in IssueStatus.values:
++        values = [row["days"] for row in aging if row["status"] == status]
++        ordered = sorted(values)
++        threshold = 0.0
++        if ordered:
++            position = (len(ordered) - 1) * 0.85
++            lower = int(position)
++            threshold = ordered[lower] + (
++                ordered[min(lower + 1, len(ordered) - 1)] - ordered[lower]
++            ) * (position - lower)
++        for row in aging:
++            if row["status"] == status:
++                row["above_85th_percentile"] = row["days"] > threshold
++
++    def points(values: dict[str, int]) -> list[dict]:
++        return [{"period": key, "count": values[key]} for key in sorted(values)]
++
++    total_closed = closed and sum(closed.values()) or 0
++    total_reopened = reopened
++    flow_rows = []
++    running_backlog = 0
++    for period in sorted(set(created) | set(closed)):
++        running_backlog += created.get(period, 0) - closed.get(period, 0)
++        flow_rows.append(
++            {
++                "period": period,
++                "created": created.get(period, 0),
++                "closed": closed.get(period, 0),
++                "open_backlog": max(0, running_backlog),
++            }
++        )
++    result = {
++        "kpis": {
++            "open_backlog": sum(
++                count for status, count in by_status.items() if status in open_statuses
++            ),
++            "median_first_response_hours": stats(times_response)["median"],
++            "median_resolution_hours": stats(times_resolution)["median"],
++            "on_time_delivery_percent": round(
++                delivery_met * 100 / (delivery_met + delivery_late), 2
++            )
++            if delivery_met + delivery_late
++            else 0.0,
++            "reopen_rate_percent": round(total_reopened * 100 / (total_closed + total_reopened), 2)
++            if total_closed + total_reopened
++            else 0.0,
++        },
++        "created_vs_closed": flow_rows,
++        "response_time": {
++            "overall": stats(times_response),
++            "by_priority": {key: stats(value) for key, value in per_priority.items()},
++            "by_type": {key: stats(value) for key, value in per_type.items()},
++        },
++        "resolution_time": {
++            "overall": stats(times_resolution),
++            "by_priority": {key: stats(value) for key, value in resolution_priority.items()},
++            "by_type": {key: stats(value) for key, value in resolution_type.items()},
++        },
++        "sla": {
++            "response_met": response_met,
++            "response_breached": response_breached,
++            "delivery_on_time": delivery_met,
++            "delivery_late": delivery_late,
++        },
++        "reopen_rate": {"reopened": total_reopened, "closed": total_closed},
++        "verification_failed_rate": {
++            "failed": verification_failed,
++            "verified": sum(
++                1
++                for issue in issue_list
++                if issue.status in (IssueStatus.VERIFIED, IssueStatus.CLOSED)
++            ),
++            "percent": round(
++                verification_failed
++                * 100
++                / (
++                    verification_failed
++                    + sum(
++                        1
++                        for issue in issue_list
++                        if issue.status in (IssueStatus.VERIFIED, IssueStatus.CLOSED)
++                    )
++                ),
++                2,
++            )
++            if verification_failed
++            + sum(
++                1
++                for issue in issue_list
++                if issue.status in (IssueStatus.VERIFIED, IssueStatus.CLOSED)
++            )
++            else 0.0,
++        },
++        "cumulative_flow": [{"period": day, **counts} for day, counts in by_day_status.items()],
++        "cycle_time": cycle,
++        "throughput": points(weekly_throughput),
++        "aging_wip": aging,
++        "distributions": {
++            "status": by_status,
++            "type": by_type,
++            "priority": by_priority,
++            "label": by_label,
++            "product": by_product,
++        },
++        "workload": workload if staff else None,
++        "suggestion_acceptance": None,
++    }
++    if staff:
++        result["distributions"]["bank"] = by_bank
++        feedback = SuggestionFeedback.objects.filter(
++            organization__kind=OrganizationKind.BANK,
++            created_at__date__gte=start,
++            created_at__date__lte=end,
++        )
++        if bank is not None:
++            feedback = feedback.filter(organization_id=bank)
++        feedback_counts = list(feedback.values("kind", "accepted").annotate(count=Count("pk")))
++        result["suggestion_acceptance"] = {
++            kind: {
++                "accepted": sum(
++                    row["count"]
++                    for row in feedback_counts
++                    if row["kind"] == kind and row["accepted"]
++                ),
++                "rejected": sum(
++                    row["count"]
++                    for row in feedback_counts
++                    if row["kind"] == kind and not row["accepted"]
++                ),
++                "rate_percent": round(
++                    100
++                    * sum(
++                        row["count"]
++                        for row in feedback_counts
++                        if row["kind"] == kind and row["accepted"]
++                    )
++                    / sum(row["count"] for row in feedback_counts if row["kind"] == kind),
++                    2,
++                )
++                if sum(row["count"] for row in feedback_counts if row["kind"] == kind)
++                else 0.0,
++            }
++            for kind in ("duplicate", "label")
++        }
++    else:
++        result.pop("workload")
++        result.pop("suggestion_acceptance")
++    return result
+diff --git a/services/api/domains/reports/serializers.py b/services/api/domains/reports/serializers.py
+index 3549d8a..4ada0b2 100644
+--- a/services/api/domains/reports/serializers.py
++++ b/services/api/domains/reports/serializers.py
+@@ -40,3 +40,28 @@ class DashboardCountsSerializer(serializers.Serializer):
+ class ReportBankSerializer(serializers.Serializer):
+     id = serializers.IntegerField()
+     name = serializers.CharField()
++
++
++class AnalyticsSerializer(serializers.Serializer):
++    """Structured analytics payload; component sections are intentionally extensible."""
++
++    kpis = serializers.DictField(child=serializers.JSONField())
++    created_vs_closed = serializers.ListField(
++        child=serializers.DictField(child=serializers.JSONField())
++    )
++    response_time = serializers.DictField(child=serializers.JSONField())
++    resolution_time = serializers.DictField(child=serializers.JSONField())
++    sla = serializers.DictField(child=serializers.JSONField())
++    reopen_rate = serializers.DictField(child=serializers.JSONField())
++    verification_failed_rate = serializers.DictField(child=serializers.JSONField())
++    cumulative_flow = serializers.ListField(
++        child=serializers.DictField(child=serializers.JSONField())
++    )
++    cycle_time = serializers.ListField(child=serializers.DictField(child=serializers.JSONField()))
++    throughput = serializers.ListField(child=serializers.DictField(child=serializers.JSONField()))
++    aging_wip = serializers.ListField(child=serializers.DictField(child=serializers.JSONField()))
++    distributions = serializers.DictField(child=serializers.JSONField())
++    workload = serializers.DictField(child=serializers.IntegerField(), required=False)
++    suggestion_acceptance = serializers.DictField(
++        child=serializers.DictField(child=serializers.JSONField()), required=False
++    )
+diff --git a/services/api/domains/reports/urls.py b/services/api/domains/reports/urls.py
+index ba0bb14..ed7d864 100644
+--- a/services/api/domains/reports/urls.py
++++ b/services/api/domains/reports/urls.py
+@@ -1,6 +1,7 @@
+ from django.urls import path
+ 
+ from .api import (
++    AnalyticsView,
+     DashboardCountsView,
+     DetailedCsvView,
+     DetailedReportView,
+@@ -10,6 +11,7 @@ from .api import (
+ )
+ 
+ urlpatterns = [
++    path("reports/analytics/", AnalyticsView.as_view(), name="report-analytics"),
+     path("reports/detailed/", DetailedReportView.as_view(), name="report-detailed"),
+     path("reports/detailed/csv/", DetailedCsvView.as_view(), name="report-detailed-csv"),
+     path("reports/summary/", SummaryReportView.as_view(), name="report-summary"),
+diff --git a/services/api/tests/test_p8_t5_analytics.py b/services/api/tests/test_p8_t5_analytics.py
+new file mode 100644
+index 0000000..8f05259
+--- /dev/null
++++ b/services/api/tests/test_p8_t5_analytics.py
+@@ -0,0 +1,93 @@
++"""P8-T5 analytics metrics and tenant isolation."""
++
++from datetime import timedelta
++
++import pytest
++from django.utils import timezone
++
++from domains.issues.models import Issue, IssueEvent, IssueStatus
++
++from .conftest import client_for
++
++pytestmark = pytest.mark.django_db
++
++
++def make_issue(user, *, status, **fields):
++    return Issue.objects.create(
++        organization=user.account.organization,
++        created_by=user,
++        status=status,
++        title="Synthetic analytics request",
++        request_type="BUG",
++        priority="HIGH",
++        **fields,
++    )
++
++
++def test_analytics_metrics_and_filters_are_tenant_scoped(officer_a, officer_b, admin, bank_b):
++    now = timezone.now()
++    own = make_issue(
++        officer_a,
++        status=IssueStatus.CLOSED,
++        submitted_at=now - timedelta(days=10),
++        closed_at=now,
++        actual_delivery_at=now,
++        tentative_delivery_date=timezone.localdate() + timedelta(days=1),
++        last_status_at=now,
++    )
++    IssueEvent.objects.create(
++        issue=own, actor=admin, kind="SUBMITTED", from_status="DRAFT", to_status="SUBMITTED"
++    )
++    IssueEvent.objects.create(
++        issue=own,
++        actor=admin,
++        kind="ACCEPTED",
++        from_status="SUBMITTED",
++        to_status="ACCEPTED",
++        created_at=now - timedelta(days=9),
++    )
++    for kind, before, after in (
++        ("STARTED", "PENDING", "IN_PROGRESS"),
++        ("DELIVERED", "IN_PROGRESS", "AWAITING_VERIFICATION"),
++        ("CLOSED", "VERIFIED", "CLOSED"),
++        ("REOPENED", "CLOSED", "IN_PROGRESS"),
++        ("VERIFICATION_FAILED", "AWAITING_VERIFICATION", "IN_PROGRESS"),
++    ):
++        IssueEvent.objects.create(
++            issue=own, actor=admin, kind=kind, from_status=before, to_status=after
++        )
++    foreign = make_issue(officer_b, status=IssueStatus.IN_PROGRESS)
++    client = client_for(officer_a)
++    response = client.get("/api/reports/analytics/", {"bank": bank_b.pk})
++    assert response.status_code == 200
++    data = response.json()
++    assert data["kpis"]["open_backlog"] == 0
++    assert data["kpis"]["median_resolution_hours"] == 240
++    assert data["response_time"]["overall"]["median"] == 240
++    assert data["sla"]["response_breached"] == 1
++    assert data["sla"]["delivery_on_time"] == 1
++    assert data["kpis"]["reopen_rate_percent"] == 50
++    assert data["verification_failed_rate"]["percent"] == 50
++    assert len(data["cycle_time"]) == 1
++    assert data["throughput"]
++    assert data["created_vs_closed"]
++    assert data["cumulative_flow"]
++    assert data["distributions"]["type"] == {"BUG": 1}
++    assert data["distributions"]["status"] == {"CLOSED": 1}
++    assert "bank" not in data["distributions"]
++    assert foreign.pk != own.pk
++    staff = client_for(admin).get("/api/reports/analytics/").json()
++    assert "bank" in staff["distributions"]
++    assert "workload" in staff
++    assert "suggestion_acceptance" in staff
++
++
++def test_analytics_empty_range_returns_zeroes(officer_a):
++    response = client_for(officer_a).get(
++        "/api/reports/analytics/", {"date_from": "2000-01-01", "date_to": "2000-01-02"}
++    )
++    assert response.status_code == 200
++    data = response.json()
++    assert data["kpis"]["open_backlog"] == 0
++    assert data["created_vs_closed"] == []
++    assert data["aging_wip"] == []
