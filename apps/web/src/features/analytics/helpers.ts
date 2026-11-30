@@ -17,3 +17,14 @@ export function percentile(values: number[], fraction: number): number {
 export function dataToPath(points: Point[]): string {
   return points.map(({ x, y }, index) => `${index ? 'L' : 'M'}${x},${y}`).join(' ');
 }
+
+/** Shows the server's validation text (e.g. the 366-day cap) without the field-name prefix. */
+export function filterErrorMessage(error: unknown, fallback = 'Request failed'): string {
+  if (!error || typeof error !== 'object') return fallback;
+  const body = error as Record<string, unknown>;
+  const value = body.detail ?? body.date;
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value) && value.length) return value.map(String).join(' ');
+  const parts = Object.values(body).map((item) => (Array.isArray(item) ? item.join(' ') : String(item)));
+  return parts.length ? parts.join(' · ') : fallback;
+}

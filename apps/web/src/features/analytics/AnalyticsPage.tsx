@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { components } from '../../api/generated/schema';
 import { api } from '../../api/client';
 import { errorMessage } from '../auth/hooks';
+import { filterErrorMessage } from './helpers';
 import type { PortalUser } from '../auth/roles';
 import { Chart, type Series } from './charts/Chart';
 import { useDisplayColors } from '../ui/useDisplayColors';
@@ -36,9 +37,10 @@ export function AnalyticsPage({ me }: { me: PortalUser }) {
     queryKey: ['analytics', query],
     queryFn: async () => {
       const { data, error } = await api.GET('/api/reports/analytics/', { params: { query } });
-      if (!data) throw new Error(errorMessage(error));
+      if (!data) throw new Error(filterErrorMessage(error));
       return data as Analytics;
     },
+    retry: false,
   });
   const banks = useQuery({ queryKey: ['report', 'banks'], queryFn: async () => {
     const { data, error } = await api.GET('/api/reports/banks/');

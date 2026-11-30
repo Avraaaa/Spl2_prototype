@@ -31,6 +31,7 @@ PARAMETERS = [
     OpenApiParameter("bank", int),
     OpenApiParameter("overdue", bool),
 ]
+MAX_ANALYTICS_DAYS = 366
 CSV_COLUMNS = [
     "reference_id",
     "bank",
@@ -191,6 +192,8 @@ class AnalyticsView(APIView):
             raise ValidationError({"date": "Use YYYY-MM-DD."}) from exc
         if start > end:
             raise ValidationError({"date": "Start must be on or before end."})
+        if (end - start).days > MAX_ANALYTICS_DAYS:
+            raise ValidationError({"date": f"Date range cannot exceed {MAX_ANALYTICS_DAYS} days."})
         organization = portal_organization(request.user)
         staff = bool(organization and organization.kind == OrganizationKind.DATASOFT)
 

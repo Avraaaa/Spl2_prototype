@@ -2,11 +2,11 @@
 
 from datetime import date, datetime, timedelta
 
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, Prefetch, Q, QuerySet
 from django.db.models.functions import TruncMonth
 from django.utils import timezone
 
-from domains.issues.models import Issue, IssueStatus, Priority
+from domains.issues.models import Issue, IssueEvent, IssueStatus, Priority
 from domains.products.models import ResponseDuePeriod
 from domains.search.models import IssueLabelSelection, SuggestionFeedback
 from domains.tenants.models import OrganizationKind
@@ -25,8 +25,12 @@ def is_overdue(issue: Issue) -> bool:
     return response_due_date(issue) < timezone.localdate()
 
 
-def response_due_date(issue: Issue) -> date:
-    configured: dict[str, int] = dict(ResponseDuePeriod.objects.values_list("priority", "days"))
+def response_due_date(issue: Issue, periods: dict[str, int] | None = None) -> date:
+    configured: dict[str, int] = (
+        periods
+        if periods is not None
+        else dict(ResponseDuePeriod.objects.values_list("priority", "days"))
+    )
     defaults: dict[str, int] = {
         str(Priority.LOW): 10,
         str(Priority.MEDIUM): 5,
@@ -223,10 +227,19 @@ def analytics_rows(
         issues = issues.filter(product_id=product)
     if request_type:
         issues = issues.filter(request_type=request_type)
-    issues = issues.select_related("organization", "assignee", "product").prefetch_related(
-        "events", "label_selection__label"
+    events = Prefetch(
+        "events",
+        queryset=IssueEvent.objects.only(
+            "issue_id", "kind", "from_status", "to_status", "created_at", "details"
+        ).order_by("created_at", "id"),
+    )
+    issues = (
+        issues.select_related("organization", "assignee", "product")
+        .defer("description")
+        .prefetch_related(events, "label_selection__label")
     )
     issue_list = list(issues)
+    due_periods: dict[str, int] = dict(ResponseDuePeriod.objects.values_list("priority", "days"))
     today = timezone.localdate()
     snapshot_date = min(end, today)
     by_status: dict[str, int] = {}
@@ -401,12 +414,12 @@ def analytics_rows(
             times_response.append(hours)
             per_priority.setdefault(issue.priority or "Unspecified", []).append(hours)
             per_type.setdefault(issue.request_type or "Unspecified", []).append(hours)
-            if response_due_date(issue) >= timezone.localtime(first_response).date():
+            if response_due_date(issue, due_periods) >= timezone.localtime(first_response).date():
                 response_met += 1
             else:
                 response_breached += 1
         elif issue.submitted_at and current_status == IssueStatus.SUBMITTED:
-            due = response_due_date(issue)
+            due = response_due_date(issue, due_periods)
             if due < snapshot_date:
                 response_breached += 1
         if (
