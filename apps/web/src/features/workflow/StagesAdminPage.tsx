@@ -57,14 +57,31 @@ export function StagesAdminPage() {
       </form>
       {STAGE_STATUSES.map(group => <section className="card stack" key={group}>
         <h2>{group.replaceAll('_', ' ').toLowerCase()}</h2>
-        {ordered.filter(stage => stage.status === group).map(stage => <StageRow key={stage.id} stage={stage} pending={save.isPending} onSave={changes => update(stage, changes)} />)}
+        {ordered.filter(stage => stage.status === group).map((stage, index, groupStages) => (
+          <StageRow
+            key={stage.id}
+            stage={stage}
+            pending={save.isPending}
+            index={index}
+            isFirst={index === 0}
+            isLast={index === groupStages.length - 1}
+            onSave={changes => update(stage, changes)}
+          />
+        ))}
         {ordered.every(stage => stage.status !== group) && <p className="muted">No stages configured.</p>}
       </section>)}
     </section>
   );
 }
 
-function StageRow({ stage, pending, onSave }: { stage: Stage; pending: boolean; onSave: (changes: Partial<StageBody>) => void }) {
+function StageRow({ stage, pending, index, isFirst, isLast, onSave }: {
+  stage: Stage;
+  pending: boolean;
+  index: number;
+  isFirst: boolean;
+  isLast: boolean;
+  onSave: (changes: Partial<StageBody>) => void;
+}) {
   const [name, setName] = useState(stage.name);
   const [color, setColor] = useState(stage.color ?? '#64748B');
   return <div className="stage-admin-row">
@@ -72,8 +89,18 @@ function StageRow({ stage, pending, onSave }: { stage: Stage; pending: boolean; 
     <input aria-label={`${stage.name} colour`} type="color" value={color} onChange={event => setColor(event.target.value)} disabled={pending || stage.is_active === false} />
     <ColorChip color={color}>{name}</ColorChip>
     <button className="btn small" disabled={pending || !name.trim() || (name === stage.name && color === stage.color)} onClick={() => onSave({ name: name.trim(), color })}>Save</button>
-    <button className="btn small" aria-label={`Move ${stage.name} up`} disabled={pending || (stage.position ?? 0) === 0} onClick={() => onSave({ position: Math.max(0, (stage.position ?? 0) - 1) })}>↑</button>
-    <button className="btn small" aria-label={`Move ${stage.name} down`} disabled={pending} onClick={() => onSave({ position: (stage.position ?? 0) + 1 })}>↓</button>
+    <button
+      className="btn small"
+      aria-label={`Move ${stage.name} up`}
+      disabled={pending || isFirst}
+      onClick={() => onSave({ position: Math.max(0, index - 1) })}
+    >↑</button>
+    <button
+      className="btn small"
+      aria-label={`Move ${stage.name} down`}
+      disabled={pending || isLast}
+      onClick={() => onSave({ position: index + 1 })}
+    >↓</button>
     <button className="btn small" disabled={pending} onClick={() => onSave({ is_active: stage.is_active === false })}>{stage.is_active !== false ? 'Deactivate' : 'Reactivate'}</button>
   </div>;
 }

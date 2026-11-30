@@ -11,19 +11,13 @@ import { ColorChip } from '../ui/ColorChip';
 import { useDisplayColors } from '../ui/useDisplayColors';
 import { priorityLabel, statusLabel, typeLabel } from '../ui/labels';
 import { PageHeader } from '../ui/PageHeader';
-import { allowedStatusTargets, canDropOnStatus, groupByStatusAndStage } from './boardModel';
+import { allowedStatusTargets, dropReason, groupByStatusAndStage, moveAction } from './boardModel';
 import './board.css';
 
 type BoardData = components['schemas']['IssueBoard'];
 type BoardIssue = components['schemas']['BoardIssue'];
 type Stage = components['schemas']['IssueStage'];
 type BoardFilters = { organization: string; assignee: string; priority: string; request_type: string; label: string };
-const WORKFLOW_FOR_STATUS: Record<string, string> = {
-  ACCEPTED: 'accept',
-  REJECTED: 'reject',
-  PENDING: 'assign',
-  AWAITING_VERIFICATION: 'deliver',
-};
 
 const COLUMNS = ['SUBMITTED', 'ACCEPTED', 'PENDING', 'IN_PROGRESS', 'AWAITING_VERIFICATION'];
 
@@ -61,7 +55,9 @@ function Card({ issue, stages, colors, onStage, onStatus, onDragStart, onDragEnd
           <option value="">Choose stage or status</option>
           <option value="stage:none">Unstaged</option>
           {stages.filter(stage => stage.status === issue.status && stage.is_active !== false).map(stage => <option key={stage.id} value={`stage:${stage.id}`}>{stage.name}</option>)}
-          {allowedStatusTargets(issue.status, true).map(status => <option key={status} value={`status:${status}`}>{statusLabel(status)}</option>)}
+          {allowedStatusTargets(issue.status, true).map(status => (
+            <option key={status} value={`status:${status}`}>{statusLabel(status)}</option>
+          ))}
         </select>
       </label>
     </article>
@@ -163,14 +159,13 @@ export function RequestBoardPage({ me }: { me: PortalUser }) {
   const groups = groupByStatusAndStage(issues, stages);
   const transition = (issue: BoardIssue, status: string) => {
     if (moveStage.isPending || startWork.isPending) return;
-    const allowed = allowedStatusTargets(issue.status, staff);
-    if (!canDropOnStatus(issue.status, status, allowed)) return;
-    if (issue.status === 'PENDING' && status === 'IN_PROGRESS') {
+    if (dropReason(issue.status, status, staff) !== null) return;
+    const action = moveAction(issue.status, status);
+    if (action?.kind === 'start') {
       startWork.mutate(issue);
-      return;
+    } else if (action?.kind === 'form') {
+      navigate(`/issues/${issue.id}?workflow=${action.workflow}`);
     }
-    const action = WORKFLOW_FOR_STATUS[status];
-    if (action) navigate(`/issues/${issue.id}?workflow=${action}`);
   };
   const stageMove = (issue: BoardIssue, stage: number | null) => {
     if (moveStage.isPending || startWork.isPending || issue.stage === stage) return;
@@ -197,8 +192,9 @@ export function RequestBoardPage({ me }: { me: PortalUser }) {
           {COLUMNS.map(status => {
             const statusGroups = groups[status] ?? [{ stage: null, items: [] as BoardIssue[] }];
             const dragged = issues.find(item => item.id === draggedId);
-            const validTarget = !dragged || dragged.status === status || canDropOnStatus(dragged.status, status, allowedStatusTargets(dragged.status, staff));
-            return <section key={status} className="board-column" aria-disabled={Boolean(dragged && !validTarget)} onDragOver={event => {
+            const blockedReason = dragged ? dropReason(dragged.status, status, staff) : null;
+            const validTarget = blockedReason === null;
+            return <section key={status} className="board-column" aria-disabled={!validTarget} onDragOver={event => {
               if (dragged && validTarget) event.preventDefault();
             }} onDrop={event => {
               event.preventDefault();
@@ -207,7 +203,9 @@ export function RequestBoardPage({ me }: { me: PortalUser }) {
               if (issue) transition(issue, status);
             }}>
               <h2><ColorChip color={colors.data?.statuses[status]}>{statusLabel(status)}</ColorChip><span>{statusGroups.reduce((count, group) => count + group.items.length, 0)}</span></h2>
-              {dragged && !validTarget && <p className="muted" role="status" title="The workflow or your role does not allow this status change.">This status move is unavailable.</p>}
+              {blockedReason && (
+                <p className="muted" role="status">{blockedReason}</p>
+              )}
               {statusGroups.map(group => <section key={group.stage?.id ?? 'unassigned'} className="board-stage-group" aria-disabled={group.stage?.is_active === false} onDragOver={event => {
                 if (dragged?.status !== status) return;
                 event.stopPropagation();

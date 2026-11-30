@@ -17,6 +17,9 @@ from domains.tenants.selectors import get_authorized_object_or_404, portal_organ
 from .api import Conflict, visible_rows
 from .models import Issue, IssueEvent, IssueStatus, Priority, RequestType, WorkflowStage
 from .serializers import ConfirmedLabelSerializer, IssueSerializer
+from .services import mask_sensitive
+
+STAGE_NAME_MAX_LENGTH = 80
 
 BOARD_STATUSES = (
     IssueStatus.SUBMITTED,
@@ -59,9 +62,14 @@ class IssueStageSerializer(serializers.ModelSerializer):
         read_only_fields = ("id",)
 
     def validate_name(self, value):
-        value = value.strip()
+        # Mask first: masking can lengthen the text, so the limit applies afterwards.
+        value = mask_sensitive(value.strip()).strip()
         if not value:
             raise serializers.ValidationError("Stage name is required.")
+        if len(value) > STAGE_NAME_MAX_LENGTH:
+            raise serializers.ValidationError(
+                f"Stage name must be at most {STAGE_NAME_MAX_LENGTH} characters after masking."
+            )
         return value
 
     def validate_color(self, value):
