@@ -1359,6 +1359,74 @@
         "compare_features: the hybrid ranking uses fusion.py with the same alpha_for logic, and a new option --fusion-alphas \"0.5,0.6,0.7,0.8,0.85,0.9,0.95,1.0\" runs a sweep: records are split deterministically by sha256(issue key) into tune and holdout halves; for each alpha (and separately for the Bangla-script alpha) it reports hybrid hit@5, mrr@5, ndcg@5 and hard-negative FP@5 on BOTH halves, and prints the alpha that maximises tune-half mrr@5 together with its holdout scores. The default run (no --fusion-alphas) reports hybrid with the env/default alphas. Reuse the cached vectors; encoding stays O(n).",
         "NEW tests only (services/api/tests/test_p9_t1_fusion.py): normalisation edge cases (empty, all-equal, negative cosine), alpha=1 equals dense order and alpha=0 equals lexical order, missing-list candidates, bangla_ratio and alpha_for with env overrides, candidate_suggestions still tenant-scoped and lexical-only when the ML service is unavailable, the deterministic split is stable. Do not edit existing tests."
       ]
+    },
+    {
+      "id": "P9-T2",
+      "phase": 9,
+      "title": "Cross-encoder reranking of duplicate candidates to cut look-alike false positives",
+      "req": [
+        "E-01",
+        "E-03",
+        "E-04",
+        "E-10"
+      ],
+      "depends_on": [
+        "P9-T1"
+      ],
+      "allow": [
+        "services/ml/app/",
+        "services/ml/tests/",
+        "services/api/domains/search/services.py",
+        "services/api/domains/search/fusion.py",
+        "services/api/domains/search/management/commands/compare_features.py",
+        "services/api/tests/"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "Evidence (improvement.md, 790 requests): dense e5-small hit@5 0.917 but hard-negative FP@5 31.3%. A bi-encoder cannot compare query and candidate jointly; a cross-encoder reranker on the top candidates is the standard fix. Model (already downloaded locally, no runtime downloads): models/mmarco-mMiniLMv2-L12-H384-v1 (multilingual, CPU-friendly).",
+        "ML service: new app/reranker.py loading sentence_transformers.CrossEncoder from ML_RERANKER_PATH (default <ML_MODELS_DIR>/mmarco-mMiniLMv2-L12-H384-v1), local_files_only, only when ML_MODEL_ENABLED=1 and ML_RERANKER_ENABLED=1; same load-once lock and 30s failure-cache pattern as app/embedding.py. New endpoint POST /internal/rerank (service_auth) {query, candidates (1..30)} -> {scores} where scores = sigmoid of cross-encoder logits in [0,1]; query and candidates pass mask_text first; 503 when unavailable.",
+        "Django candidate_suggestions: after fusion, take the top SEARCH_RERANK_TOP_K (default 20) fused candidates, call /internal/rerank with masked query text and masked candidate title+description (only tenant-scoped candidates are ever sent), and final score = beta*rerank + (1-beta)*fused with SEARCH_RERANK_BETA (default 0.7, clamped [0,1]); reorder by final score, keep output shape, tenant scoping and the 5-result cap. SEARCH_MIN_RELEVANCE applies to the final score. If ML_SERVICE_URL/token missing, rerank disabled, timeout (2.5s) or any error: behave exactly as today (fused order). Put pure helpers (combine, clamp) in fusion.py.",
+        "compare_features: new flag --rerank (optionally --rerank-betas \"0.3,0.5,0.7,1.0\") that reranks each method's top-20 via the local CrossEncoder directly (no HTTP) and reports hit@5, mrr@5, ndcg@5 and FP@5 for dense+rerank and hybrid+rerank on tune and holdout halves (same sha256 split as P9-T1), batching pairs for CPU speed; default run unchanged.",
+        "NEW tests only: ML endpoint auth (403 without token), masking applied before rerank, 503 when disabled, input bounds; Django: rerank reorders results with a mocked rerank client, fallback to fused order on error/timeout/disabled, only same-tenant candidates are sent (two organizations), beta clamp, min-relevance on final score. Tests must not need model weights. Do not edit existing tests."
+      ]
+    },
+    {
+      "id": "P9-T3",
+      "phase": 9,
+      "title": "Duplicate candidate quick-view: clickable reference opens a request preview dialog",
+      "req": [
+        "E-01",
+        "E-03",
+        "E-10"
+      ],
+      "depends_on": [
+        "P9-T1"
+      ],
+      "allow": [
+        "apps/web/src/features/issues/",
+        "apps/web/src/styles/",
+        "apps/web/src/index.css",
+        "apps/web/src/app/"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "Pattern from Zendesk Related Tickets / Jira Similar Issues: users review a suggested duplicate in place without leaving the current page. Frontend only; reuse the existing tenant-scoped GET /api/issues/{id}/ (server already 403/404s other banks) via the generated openapi-fetch client and TanStack Query. No backend or contract change.",
+        "In IssueDetailPage DuplicateReview and in IssueDraftPage suggestion-panel rows, the reference and title (e.g. SR-3359 · title) become a button styled as a link. Clicking opens a new reusable component apps/web/src/features/issues/IssuePreviewDialog.tsx: an accessible modal (native <dialog> or role=dialog aria-modal with a labelled heading) showing reference, title, status badge, product/module, bank, created date, reporter, full description and the last few comments if the detail payload provides them; loading and error states (\"You cannot view this request\" on 403/404).",
+        "The dialog closes via an X button (aria-label Close), Escape and backdrop click, returns focus to the triggering button and traps focus while open. Footer: \"Open full request\" link to /issues/{id} (on the draft page open in a new tab so the draft is not lost) and, on the detail page, the existing confirm/reject duplicate actions remain available beside it. Width max 760px, full-screen at <=480px, respects existing light/dark tokens.",
+        "Unit tests (vitest + testing-library, new test file): clicking the reference opens the dialog with fetched details; X, Escape and backdrop close it and focus returns; error state on 404; Open full request has the right href; draft page link has target=_blank rel=noopener. Do not edit existing tests."
+      ]
     }
   ]
 }
