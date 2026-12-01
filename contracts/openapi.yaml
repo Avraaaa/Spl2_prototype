@@ -1776,6 +1776,144 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkflowSettings'
           description: ''
+  /api/macros/templates/:
+    get:
+      operationId: macros_templates_list
+      tags:
+      - macros
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReplyTemplate'
+          description: ''
+    post:
+      operationId: macros_templates_create
+      tags:
+      - macros
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyTemplateWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReplyTemplateWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReplyTemplateWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyTemplate'
+          description: ''
+  /api/macros/templates/{id}/:
+    get:
+      operationId: macros_templates_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - macros
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyTemplate'
+          description: ''
+    patch:
+      operationId: macros_templates_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - macros
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReplyTemplateEditRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReplyTemplateEditRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReplyTemplateEditRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyTemplate'
+          description: ''
+    delete:
+      operationId: macros_templates_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - macros
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/macros/templates/{id}/render/:
+    post:
+      operationId: macros_templates_render_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - macros
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenderRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RenderRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RenderRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenderResponse'
+          description: ''
   /api/notifications/:
     get:
       operationId: notifications_list
@@ -4231,6 +4369,22 @@ components:
           format: email
           minLength: 1
           maxLength: 254
+    PatchedReplyTemplateEditRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        category:
+          type: string
+          maxLength: 100
+        is_shared:
+          type: boolean
     PatchedTaskEditRequest:
       type: object
       properties:
@@ -4464,6 +4618,81 @@ components:
       required:
       - reason
       - version
+    RenderRequestRequest:
+      type: object
+      properties:
+        issue:
+          type: integer
+          minimum: 1
+      required:
+      - issue
+    RenderResponse:
+      type: object
+      properties:
+        body:
+          type: string
+      required:
+      - body
+    ReplyTemplate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 4000
+        category:
+          type: string
+          maxLength: 100
+        is_shared:
+          type: boolean
+        owner:
+          type: integer
+          readOnly: true
+          nullable: true
+        owner_name:
+          type: string
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - body
+      - created_at
+      - id
+      - name
+      - owner
+      - owner_name
+      - updated_at
+    ReplyTemplateWriteRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        category:
+          type: string
+          maxLength: 100
+        is_shared:
+          type: boolean
+      required:
+      - body
+      - name
     ReportBank:
       type: object
       properties:

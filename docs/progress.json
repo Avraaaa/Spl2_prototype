@@ -43,7 +43,8 @@
     "P8-T4",
     "P9-T3",
     "P9-T2",
-    "P10-T1"
+    "P10-T1",
+    "P10-T3"
   ],
   "last_updated": "2026-12-01",
   "note": "Native Windows execution (no Docker/Codex available): tasks implemented directly with the same tests-first protocol; gates below are the native equivalents of docs/tasks.json gates.",
@@ -862,6 +863,32 @@
         "[follow-up] services/api/tests/test_p10_t1_feedback.py gaps: no test for score 0, for the summary organization filter, for a bank user passing another bank's organization to /summary/ (the code ignores it correctly), for Issue Verifier submission, for Support Agent read access, or for recent_comments content and tenant scoping. The summary test also does not assert that its two POSTs succeeded, although the counts imply it.",
         "[follow-up] services/api/domains/feedback/services.py: PermissionDenied is already imported at module level but is re-imported inside create_rating twice. Remove the redundant local imports."
       ]
+    },
+    "P10-T3": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 2,
+      "base": "45c50c7a1f7521f848e285a3cdd7a0f47ca96d82",
+      "follow_ups": [
+        "[follow-up] services/api/domains/macros/api.py (render): {{status}} renders the raw enum code, for example IN_PROGRESS, and {{product}} or {{reference}} render as an empty string when unset. The inserted text can end up in a client-visible comment, so use get_status_display() or a readable label.",
+        "[follow-up] services/api/domains/macros/api.py (create and patch): mask_sensitive is applied to the template body only, not to name or category. Those are staff-only fields, but shared ones are visible to all staff.",
+        "[follow-up] apps/web/src/features/issues/IssueCollaboration.tsx (insertTemplate): a render still in flight is appended to whatever the composer holds when it resolves. Navigating to another request in that window could put one bank's reference or title into another request's draft, if CommentsPanel stays mounted. Nothing auto-posts. Key the panel by issue id or discard stale responses.",
+        "[follow-up] apps/web/src/features/issues/IssueCollaboration.tsx (template picker): there is no loading or 'no matching templates' state. Every template shows as an always-visible button rather than a collapsible menu, which grows long as templates are added. role=\"list\" is set on a container whose children are buttons, not list items.",
+        "[follow-up] apps/web/src/app/Shell.tsx and nav.ts: /templates is not in navFor, so the top bar shows the generic 'Service portal' title on that page. Check that NavIcon has an icon for 'Reply templates'.",
+        "[follow-up] apps/web/src/features/macros/TemplatesPage.tsx: delete has no confirmation. A delete error appears inside the create/edit form, away from the button clicked. Deleting the template being edited leaves the form in edit mode, so the next save returns 404.",
+        "[follow-up] services/api/tests/test_p10_t3_macros.py: missing cases are a draft issue returning 404 on render, another staff member getting 404 on render, patch or delete of a private template, anonymous or must-change-password access, length limits after masking, and audit records for update and delete. No frontend unit test covers template filtering or insertion.",
+        "[follow-up] services/api/domains/macros/api.py: models_q_shared_or_owner imports Q inside the function and should be a module-level import. require_staff is called a second time inside the transactions only to get the organization.",
+        "[follow-up] UI: this read-only review did not click through the template picker or /templates in a browser. Per learning.md section 8, verify both as Support Agent and DataSoft Admin, including at 360px width, and confirm bank users see neither."
+      ],
+      "rebased_onto": "2eb9600907b08fe96cabfa114c5cf442faf86b5a"
     }
   },
   "latest_review": "PASS"

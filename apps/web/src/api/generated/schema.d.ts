@@ -908,6 +908,54 @@ export interface paths {
         patch: operations["issues_workflow_settings_partial_update"];
         trace?: never;
     };
+    "/api/macros/templates/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["macros_templates_list"];
+        put?: never;
+        post: operations["macros_templates_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/macros/templates/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["macros_templates_retrieve"];
+        put?: never;
+        post?: never;
+        delete: operations["macros_templates_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["macros_templates_partial_update"];
+        trace?: never;
+    };
+    "/api/macros/templates/{id}/render/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["macros_templates_render_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/notifications/": {
         parameters: {
             query?: never;
@@ -1948,6 +1996,12 @@ export interface components {
             /** Format: email */
             email?: string;
         };
+        PatchedReplyTemplateEditRequest: {
+            name?: string;
+            body?: string;
+            category?: string;
+            is_shared?: boolean;
+        };
         PatchedTaskEditRequest: {
             title?: string;
             assignee?: number | null;
@@ -2033,6 +2087,31 @@ export interface components {
             version: number;
             comment?: string;
             reason: string;
+        };
+        RenderRequestRequest: {
+            issue: number;
+        };
+        RenderResponse: {
+            body: string;
+        };
+        ReplyTemplate: {
+            readonly id: number;
+            name: string;
+            body: string;
+            category?: string;
+            is_shared?: boolean;
+            readonly owner: number | null;
+            readonly owner_name: string | null;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+        };
+        ReplyTemplateWriteRequest: {
+            name: string;
+            body: string;
+            category?: string;
+            is_shared?: boolean;
         };
         ReportBank: {
             id: number;
@@ -3874,6 +3953,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkflowSettings"];
+                };
+            };
+        };
+    };
+    macros_templates_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyTemplate"][];
+                };
+            };
+        };
+    };
+    macros_templates_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplyTemplateWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["ReplyTemplateWriteRequest"];
+                "multipart/form-data": components["schemas"]["ReplyTemplateWriteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyTemplate"];
+                };
+            };
+        };
+    };
+    macros_templates_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyTemplate"];
+                };
+            };
+        };
+    };
+    macros_templates_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    macros_templates_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedReplyTemplateEditRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedReplyTemplateEditRequest"];
+                "multipart/form-data": components["schemas"]["PatchedReplyTemplateEditRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplyTemplate"];
+                };
+            };
+        };
+    };
+    macros_templates_render_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenderRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RenderRequestRequest"];
+                "multipart/form-data": components["schemas"]["RenderRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderResponse"];
                 };
             };
         };

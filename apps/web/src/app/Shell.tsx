@@ -61,6 +61,7 @@ export function Shell({ me, children }: { me: PortalUser; children: ReactNode })
               <NavBadge item={item} counts={counts} />
             </NavLink>
           ))}
+          {console_ && <NavLink to="/templates" onClick={() => setNavOpen(false)}><NavIcon label="Reply templates" /><span>Reply templates</span></NavLink>}
         </nav>
         <div className="sidebar-foot">
           <span className="presence-dot" />

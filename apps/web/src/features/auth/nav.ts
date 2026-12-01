@@ -36,7 +36,7 @@ export function navFor(user: RoleHolder): NavItem[] {
   return items;
 }
 
-const CONSOLE_ONLY = ['/queue', '/my-work', '/tasks', '/admin'];
+const CONSOLE_ONLY = ['/queue', '/my-work', '/tasks', '/admin', '/templates'];
 const CLIENT_ONLY = ['/issues/new', '/awaiting'];
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
