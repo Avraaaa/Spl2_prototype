@@ -1493,6 +1493,38 @@ paths:
               schema:
                 $ref: '#/components/schemas/Issue'
           description: ''
+  /api/issues/{issue_id}/stage/:
+    post:
+      operationId: issues_stage_create
+      parameters:
+      - in: path
+        name: issue_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workflow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueStageMoveRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IssueStageMoveRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IssueStageMoveRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Issue'
+          description: ''
   /api/issues/assignees/:
     get:
       operationId: issues_assignees_list
@@ -1508,6 +1540,41 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/WorkflowAssignee'
+          description: ''
+  /api/issues/board/:
+    get:
+      operationId: issues_board_retrieve
+      parameters:
+      - in: query
+        name: assignee
+        schema:
+          type: string
+      - in: query
+        name: label
+        schema:
+          type: integer
+      - in: query
+        name: organization
+        schema:
+          type: integer
+      - in: query
+        name: priority
+        schema:
+          type: string
+      - in: query
+        name: request_type
+        schema:
+          type: string
+      tags:
+      - workflow
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueBoard'
           description: ''
   /api/issues/masking-patterns/:
     get:
@@ -1724,6 +1791,43 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/Product'
+          description: ''
+  /api/reports/analytics/:
+    get:
+      operationId: reports_analytics_retrieve
+      parameters:
+      - in: query
+        name: bank
+        schema:
+          type: integer
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: product
+        schema:
+          type: integer
+      - in: query
+        name: request_type
+        schema:
+          type: string
+      tags:
+      - reports
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Analytics'
           description: ''
   /api/reports/banks/:
     get:
@@ -2297,6 +2401,93 @@ paths:
               schema:
                 $ref: '#/components/schemas/Note'
           description: ''
+  /api/workflow/stages/:
+    get:
+      operationId: workflow_stages_list
+      tags:
+      - workflow
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IssueStage'
+          description: ''
+    post:
+      operationId: workflow_stages_create
+      tags:
+      - workflow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueStageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/IssueStageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/IssueStageRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueStage'
+          description: ''
+  /api/workflow/stages/{stage_id}/:
+    patch:
+      operationId: workflow_stages_partial_update
+      parameters:
+      - in: path
+        name: stage_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workflow
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedIssueStageRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedIssueStageRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedIssueStageRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssueStage'
+          description: ''
+    delete:
+      operationId: workflow_stages_destroy
+      parameters:
+      - in: path
+        name: stage_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - workflow
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
 components:
   schemas:
     AcceptRequest:
@@ -2317,6 +2508,79 @@ components:
           default: false
       required:
       - version
+    Analytics:
+      type: object
+      description: Structured analytics payload; component sections are intentionally
+        extensible.
+      properties:
+        kpis:
+          type: object
+          additionalProperties: {}
+        created_vs_closed:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        response_time:
+          type: object
+          additionalProperties: {}
+        resolution_time:
+          type: object
+          additionalProperties: {}
+        sla:
+          type: object
+          additionalProperties: {}
+        reopen_rate:
+          type: object
+          additionalProperties: {}
+        verification_failed_rate:
+          type: object
+          additionalProperties: {}
+        cumulative_flow:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        cycle_time:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        throughput:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        aging_wip:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+        distributions:
+          type: object
+          additionalProperties: {}
+        workload:
+          type: object
+          additionalProperties:
+            type: integer
+        suggestion_acceptance:
+          type: object
+          additionalProperties:
+            type: object
+            additionalProperties: {}
+      required:
+      - aging_wip
+      - created_vs_closed
+      - cumulative_flow
+      - cycle_time
+      - distributions
+      - kpis
+      - reopen_rate
+      - resolution_time
+      - response_time
+      - sla
+      - throughput
+      - verification_failed_rate
     AnchorResponse:
       type: object
       properties:
@@ -2448,6 +2712,189 @@ components:
     BlankEnum:
       enum:
       - ''
+    BoardIssue:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        reference:
+          type: string
+          nullable: true
+          maxLength: 32
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+        acceptance_criteria:
+          type: string
+        request_type:
+          oneOf:
+          - $ref: '#/components/schemas/RequestTypeEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        product:
+          type: integer
+          nullable: true
+        product_name:
+          type: string
+          readOnly: true
+          nullable: true
+        module:
+          type: integer
+          nullable: true
+        priority:
+          oneOf:
+          - $ref: '#/components/schemas/PriorityEnum'
+          - $ref: '#/components/schemas/BlankEnum'
+        environment:
+          type: string
+        steps_to_reproduce:
+          type: string
+        expected_result:
+          type: string
+        actual_result:
+          type: string
+        related_request:
+          type: integer
+          nullable: true
+        related_request_reference:
+          type: string
+          nullable: true
+          readOnly: true
+        related_request_title:
+          type: string
+          nullable: true
+          readOnly: true
+        recurring_of:
+          type: integer
+          nullable: true
+        recurring_of_reference:
+          type: string
+          nullable: true
+          readOnly: true
+        recurring_of_title:
+          type: string
+          nullable: true
+          readOnly: true
+        confirmed_label:
+          allOf:
+          - $ref: '#/components/schemas/ConfirmedLabel'
+          nullable: true
+          readOnly: true
+        recurring_requests:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+        organization:
+          type: integer
+        organization_name:
+          type: string
+          readOnly: true
+        organization_code:
+          type: string
+          readOnly: true
+        created_by_name:
+          type: string
+          readOnly: true
+        assignee_name:
+          type: string
+          nullable: true
+          readOnly: true
+        is_overdue:
+          type: boolean
+          readOnly: true
+        status:
+          allOf:
+          - $ref: '#/components/schemas/WorkflowStageStatus'
+          readOnly: true
+        version:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        assignee:
+          type: integer
+          nullable: true
+        tentative_delivery_date:
+          type: string
+          format: date
+          nullable: true
+        tentative_delivery_later:
+          type: boolean
+        actual_delivery_at:
+          type: string
+          format: date-time
+          nullable: true
+        delivery_note:
+          type: string
+        deployment_details:
+          type: string
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_status_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_by:
+          type: integer
+        submitted_by:
+          type: integer
+          nullable: true
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueEvent'
+          readOnly: true
+        stage:
+          type: integer
+          readOnly: true
+          nullable: true
+        stage_name:
+          type: string
+          readOnly: true
+          nullable: true
+        stage_color:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - assignee_name
+      - confirmed_label
+      - created_at
+      - created_by
+      - created_by_name
+      - events
+      - id
+      - is_overdue
+      - organization
+      - organization_code
+      - organization_name
+      - product_name
+      - recurring_of_reference
+      - recurring_of_title
+      - recurring_requests
+      - related_request_reference
+      - related_request_title
+      - stage
+      - stage_color
+      - stage_name
+      - status
+      - updated_at
     ChainIntegrity:
       type: object
       properties:
@@ -3039,6 +3486,28 @@ components:
       - related_request_reference
       - related_request_title
       - updated_at
+    IssueBoard:
+      type: object
+      properties:
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/IssueStage'
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/BoardIssue'
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConfirmedLabel'
+        truncated:
+          type: boolean
+      required:
+      - issues
+      - labels
+      - stages
+      - truncated
     IssueEvent:
       type: object
       properties:
@@ -3089,6 +3558,65 @@ components:
       required:
       - description
       - title
+    IssueStage:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        status:
+          $ref: '#/components/schemas/WorkflowStageStatus'
+        name:
+          type: string
+          maxLength: 80
+        color:
+          type: string
+          maxLength: 7
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+      required:
+      - id
+      - name
+      - status
+    IssueStageMoveRequest:
+      type: object
+      properties:
+        stage:
+          type: integer
+          minimum: 1
+          nullable: true
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - stage
+      - version
+    IssueStageRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/WorkflowStageStatus'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        color:
+          type: string
+          minLength: 1
+          maxLength: 7
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+      required:
+      - name
+      - status
     IssueStatusEnum:
       enum:
       - DRAFT
@@ -3539,6 +4067,25 @@ components:
         version:
           type: integer
           minimum: 1
+    PatchedIssueStageRequest:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/WorkflowStageStatus'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        color:
+          type: string
+          minLength: 1
+          maxLength: 7
+        position:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
     PatchedLabelWriteRequest:
       type: object
       properties:
@@ -4174,6 +4721,18 @@ components:
           minimum: 1
       required:
       - reopen_days
+    WorkflowStageStatus:
+      type: string
+      enum:
+      - DRAFT
+      - SUBMITTED
+      - ACCEPTED
+      - REJECTED
+      - PENDING
+      - IN_PROGRESS
+      - AWAITING_VERIFICATION
+      - VERIFIED
+      - CLOSED
   securitySchemes:
     cookieAuth:
       type: apiKey

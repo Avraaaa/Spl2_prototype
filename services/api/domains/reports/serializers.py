@@ -40,3 +40,28 @@ class DashboardCountsSerializer(serializers.Serializer):
 class ReportBankSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
+
+
+class AnalyticsSerializer(serializers.Serializer):
+    """Structured analytics payload; component sections are intentionally extensible."""
+
+    kpis = serializers.DictField(child=serializers.JSONField())
+    created_vs_closed = serializers.ListField(
+        child=serializers.DictField(child=serializers.JSONField())
+    )
+    response_time = serializers.DictField(child=serializers.JSONField())
+    resolution_time = serializers.DictField(child=serializers.JSONField())
+    sla = serializers.DictField(child=serializers.JSONField())
+    reopen_rate = serializers.DictField(child=serializers.JSONField())
+    verification_failed_rate = serializers.DictField(child=serializers.JSONField())
+    cumulative_flow = serializers.ListField(
+        child=serializers.DictField(child=serializers.JSONField())
+    )
+    cycle_time = serializers.ListField(child=serializers.DictField(child=serializers.JSONField()))
+    throughput = serializers.ListField(child=serializers.DictField(child=serializers.JSONField()))
+    aging_wip = serializers.ListField(child=serializers.DictField(child=serializers.JSONField()))
+    distributions = serializers.DictField(child=serializers.JSONField())
+    workload = serializers.DictField(child=serializers.IntegerField(), required=False)
+    suggestion_acceptance = serializers.DictField(
+        child=serializers.DictField(child=serializers.JSONField()), required=False
+    )

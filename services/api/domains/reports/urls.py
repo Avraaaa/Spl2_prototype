@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .api import (
+    AnalyticsView,
     DashboardCountsView,
     DetailedCsvView,
     DetailedReportView,
@@ -10,6 +11,7 @@ from .api import (
 )
 
 urlpatterns = [
+    path("reports/analytics/", AnalyticsView.as_view(), name="report-analytics"),
     path("reports/detailed/", DetailedReportView.as_view(), name="report-detailed"),
     path("reports/detailed/csv/", DetailedCsvView.as_view(), name="report-detailed-csv"),
     path("reports/summary/", SummaryReportView.as_view(), name="report-summary"),

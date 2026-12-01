@@ -34,6 +34,22 @@ class IssueStatus(models.TextChoices):
     CLOSED = "CLOSED", "Closed"
 
 
+class WorkflowStage(models.Model):
+    """Staff-managed sub-stage within one fixed lifecycle status."""
+
+    status = models.CharField(max_length=24, choices=IssueStatus.choices)
+    name = models.CharField(max_length=80)
+    color = models.CharField(max_length=7, default="#64748B")
+    position = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["status", "position", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["status", "name"], name="unique_stage_name_status"),
+        ]
+
+
 class Issue(models.Model):
     organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="issues")
     # The primary key comes from PostgreSQL's sequence; reference is assigned once after insert.
@@ -56,6 +72,9 @@ class Issue(models.Model):
         "self", on_delete=models.PROTECT, null=True, blank=True, related_name="recurring_requests"
     )
     status = models.CharField(max_length=24, choices=IssueStatus.choices, default=IssueStatus.DRAFT)
+    stage = models.ForeignKey(
+        WorkflowStage, on_delete=models.PROTECT, null=True, blank=True, related_name="issues"
+    )
     version = models.PositiveIntegerField(default=1)
     assignee = models.ForeignKey(
         settings.AUTH_USER_MODEL,

@@ -16,9 +16,10 @@ import { ProductsPage } from '../features/issues/ProductsPage';
 import { NotificationsPage } from '../features/notifications/NotificationsPage';
 import { ColorsAdminPage } from '../features/tenants/ColorsAdminPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
-// ANCHOR P8-T5 imports (analytics)
+import { AnalyticsPage } from '../features/analytics/AnalyticsPage';
 import { TasksPage } from '../features/tasks/TasksPage';
-// ANCHOR P8-T4 imports (stages, request board)
+import { RequestBoardPage } from '../features/board/RequestBoardPage';
+import { StagesAdminPage } from '../features/workflow/StagesAdminPage';
 import { AdminFrame, WorkflowSettingsPage } from '../features/tenants/AdminFrame';
 import { UsersAdminPage } from '../features/tenants/UsersAdminPage';
 import { LabelAdminPage } from '../features/tenants/LabelAdminPage';
@@ -61,10 +62,11 @@ export function App() {
       <Route path="/awaiting" element={page(u => <IssueListPage me={u} mode="awaiting" />)} />
       <Route path="/queue" element={page(u => <IssueListPage me={u} mode="queue" />)} />
       <Route path="/my-work" element={page(u => <IssueListPage me={u} mode="mine" />)} />
-      {/* ANCHOR P8-T4 routes (request board) */}
+      <Route path="/board" element={page(u => <RequestBoardPage me={u} />)} />
+      <Route path="/admin/stages" element={page(() => <AdminFrame><StagesAdminPage /></AdminFrame>)} />
       <Route path="/tasks" element={page(u => <TasksPage me={u} />)} />
       <Route path="/reports" element={page(u => <ReportsPage me={u} />)} />
-      {/* ANCHOR P8-T5 routes (analytics) */}
+      <Route path="/analytics" element={page(u => <AnalyticsPage me={u} />)} />
       <Route path="/notifications" element={page(() => <NotificationsPage />)} />
       <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
       <Route path="/admin/users" element={page(u => <AdminFrame><UsersAdminPage me={u} /></AdminFrame>)} />

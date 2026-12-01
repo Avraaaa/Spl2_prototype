@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { components } from '../../api/generated/schema';
@@ -217,12 +217,13 @@ function DraftActions({ row }: { row: Issue }) {
 }
 
 function NextAction({ row, me }: { row: Issue; me: PortalUser }) {
+  const [params] = useSearchParams();
   const isDraft = row.status === 'DRAFT';
   const ownDraft = isDraft && hasRole(me, 'ISSUE_OFFICER') && row.created_by === me.id;
   return (
     <aside className="card stack" aria-label="Next action">
       <h3>Next action</h3>
-      {ownDraft ? <DraftActions row={row} /> : <WorkflowActions key={`${row.id}-${row.version}`} issue={row} me={me} />}
+      {ownDraft ? <DraftActions row={row} /> : <WorkflowActions key={`${row.id}-${row.version}-${params.get("workflow")}`} issue={row} me={me} initialAction={params.get("workflow")} />}
     </aside>
   );
 }

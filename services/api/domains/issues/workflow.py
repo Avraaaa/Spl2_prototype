@@ -61,6 +61,9 @@ def _record(
     details: dict | None = None,
 ) -> Issue:
     now = timezone.now()
+    cleared_stage = issue.stage_id if issue.status != prior else None
+    if cleared_stage is not None:
+        issue.stage = None
     if issue.status != prior:
         issue.last_status_at = now
     issue.version += 1
@@ -74,6 +77,7 @@ def _record(
         reason=mask_sensitive(reason),
         details={
             **(details or {}),
+            **({"cleared_stage": cleared_stage} if cleared_stage is not None else {}),
             **({"comment": mask_sensitive(comment.strip())} if comment.strip() else {}),
         },
     )

@@ -46,7 +46,7 @@ class IssueEventSerializer(serializers.ModelSerializer):
 
 
 class IssueSerializer(serializers.ModelSerializer):
-    events = IssueEventSerializer(many=True, read_only=True)
+    events = serializers.SerializerMethodField()
     recurring_requests = serializers.SerializerMethodField()
     is_overdue = serializers.SerializerMethodField()
     organization_name = serializers.CharField(source="organization.name", read_only=True)
@@ -59,6 +59,23 @@ class IssueSerializer(serializers.ModelSerializer):
     recurring_of_reference = serializers.SerializerMethodField()
     recurring_of_title = serializers.SerializerMethodField()
     confirmed_label = serializers.SerializerMethodField()
+
+    @extend_schema_field(IssueEventSerializer(many=True))
+    def get_events(self, obj: Issue) -> list[dict]:
+        request = self.context.get("request")
+        organization = portal_organization(request.user) if request is not None else None
+        staff = organization is not None and organization.kind == OrganizationKind.DATASOFT
+        events = [event for event in obj.events.all() if staff or event.kind != "STAGE_CHANGED"]
+        data = list(IssueEventSerializer(events, many=True, context=self.context).data)
+        if not staff:
+            for row in data:
+                if isinstance(row["details"], dict):
+                    row["details"] = {
+                        key: value
+                        for key, value in row["details"].items()
+                        if key != "cleared_stage"
+                    }
+        return data
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_assignee_name(self, obj: Issue) -> str | None:
@@ -113,7 +130,7 @@ class IssueSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Issue
-        fields = (
+        fields: tuple[str, ...] = (
             "id",
             "reference",
             "title",
