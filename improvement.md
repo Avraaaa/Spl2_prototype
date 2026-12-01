@@ -112,3 +112,19 @@ There were no false alarms: no masked text was wrong, and none of the must-not-m
 - **Tenant isolation (E-10):** 0 cross-bank results across all 790 queries.
 - **Masking** is precise (no false masks). Its only gap is **account numbers (60% recall)**, mostly Bangla-format account numbers and account numbers placed next to an NID.
 - **Other features** (same run): label suggestions have 97.2% top-1 accuracy at 97.2% coverage. Emerging-topic clustering covers 79% of unlabelled requests, but purity is only 7.3%, which is the weakest feature. The planned fix is UMAP before HDBSCAN.
+
+### Cross-encoder reranker (P9-T2), 2026-12-01
+
+`compare_features --rerank` on the same 790 requests (`.agent_runs/compare-790-rerank.json`), reranking the top 20 with
+`mmarco-mMiniLMv2-L12-H384-v1`. The final score is beta × reranker + (1 − beta) × the first-stage score.
+
+| Method | Hit@5 | MRR@5 | nDCG@5 | FP@5 |
+|---|---:|---:|---:|---:|
+| AI meaning (dense), no reranker, all 790 | 91.8% | 0.814 | 0.697 | 31.3% |
+| Dense + reranker, beta 0.3, tune half | 95.2% | 0.864 | 0.754 | 28.5% |
+| Dense + reranker, beta 0.3, holdout half | 94.7% | 0.851 | 0.760 | 33.8% |
+
+The reranker improves recall and ranking on the holdout half (+3 points Hit@5, +0.04 MRR, +0.06 nDCG). It does **not**
+reliably cut look-alike false positives: FP@5 is 28.5% on the tune half but 33.8% on the holdout half, against 31.3% before.
+Reranking hybrid instead of dense scores lower. Next step for false positives: a reranker fine-tuned on the hard negatives
+(Kaggle/Colab GPU), or a minimum-relevance cut-off on the reranker score.
