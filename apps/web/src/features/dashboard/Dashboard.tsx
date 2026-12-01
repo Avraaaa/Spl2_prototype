@@ -224,6 +224,7 @@ export function Dashboard({ me }: { me: PortalUser }) {
         title={`Welcome, ${me.full_name.split(' ')[0]}`}
         subtitle={`${me.organization.name} · ${me.roles.map(roleLabel).join(' + ')}`}
       />
+      {staff && <Link className="btn" to="/admin/announcements">Manage announcements</Link>}
       {counts.isError && <ErrorState error={counts.error} />}
       {counts.isPending && <LoadingState label="Loading counts…" />}
       <SlaDashboardTile />

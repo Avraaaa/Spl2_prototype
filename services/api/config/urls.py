@@ -20,5 +20,6 @@ urlpatterns = [
     path("api/", include("domains.feedback.urls")),
     path("api/", include("domains.macros.urls")),
     path("api/", include("domains.sla.urls")),
+    path("api/", include("domains.announcements.urls")),
     path("api/schema/", SpectacularAPIView.as_view(), name="openapi-schema"),
 ]

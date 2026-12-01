@@ -45,7 +45,8 @@
     "P9-T2",
     "P10-T1",
     "P10-T3",
-    "P10-T4"
+    "P10-T4",
+    "P10-T2"
   ],
   "last_updated": "2026-12-01",
   "note": "Native Windows execution (no Docker/Codex available): tasks implemented directly with the same tests-first protocol; gates below are the native equivalents of docs/tasks.json gates.",
@@ -914,6 +915,29 @@
         "[follow-up] UI text differs from the acceptance example: a completed breach shows 'Resolution breached by Xh Ym' rather than 'breached 2h ago'. The dashboard tile gives staff no bank filter and does not show the per-priority breach rate.",
         "[follow-up] Test gaps: no test of the summary for an unauthenticated or no-role user, no test that bank users cannot POST, PATCH or DELETE policies (only GET is checked for 403), and no test of audit records for policy changes or of excluding drafts for staff."
       ]
+    },
+    "P10-T2": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 1,
+      "base": "870d050b399efaf92c213900004c44d0d3eeb581",
+      "follow_ups": [
+        "[follow-up] Support Agents get no sidebar entry for /admin/announcements: apps/web/src/features/auth/nav.ts adds it only for DATASOFT_ADMIN, while the acceptance criteria ask for a nav entry for DataSoft staff and admin. They can still reach the page through the 'Manage announcements' button on the Dashboard.",
+        "[follow-up] Audit records for announcement.created and announcement.updated store only announcement_id. Changes to audience, severity, time window or active state cannot be reconstructed from the audit log, and no test checks that these records are written.",
+        "[follow-up] A very large numeric ?product= value on /api/announcements/ or /api/announcements/active/ passes the isdecimal() check and is likely to cause a 500 at the database. An unknown ?severity= value silently returns an empty list.",
+        "[follow-up] PATCH in AnnouncementDetailView takes no row lock and has no version check, so concurrent staff edits are last-write-wins.",
+        "[follow-up] Test gaps: no test for a Support Agent creating, a bank verifier getting 403 on /api/announcements/organizations/, ends_at <= starts_at rejection, or rejection of a DataSoft organization in organization_ids. There are no frontend tests for the dismissal logic, the Dhaka time conversion or the redirectFor exception for /admin/announcements.",
+        "[follow-up] The product known-issue notice in IssueDraftPage.tsx and the strip item in Announcements.tsx have very long inline style and JSX lines and hard-coded hex colours instead of the existing CSS tokens. The notice is also mis-indented."
+      ],
+      "rebased_onto": "93d4b435e2244884168970974c6361676316991a"
     }
   },
   "latest_review": "PASS"

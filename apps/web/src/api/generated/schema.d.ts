@@ -180,6 +180,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/announcements/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["announcements_list"];
+        put?: never;
+        post: operations["announcements_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/announcements/{announcement_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["announcements_partial_update"];
+        trace?: never;
+    };
+    "/api/announcements/active/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["announcements_active_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/announcements/organizations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["announcements_organizations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attachments/{id}/download/": {
         parameters: {
             query?: never;
@@ -1448,6 +1512,17 @@ export interface components {
             /** @default false */
             tentative_delivery_later: boolean;
         };
+        ActiveAnnouncement: {
+            readonly id: number;
+            title: string;
+            body: string;
+            severity: components["schemas"]["SeverityEnum"];
+            product?: number | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+        };
         /** @description Structured analytics payload; component sections are intentionally extensible. */
         Analytics: {
             kpis: {
@@ -1499,6 +1574,41 @@ export interface components {
             anchors: {
                 [key: string]: unknown;
             }[];
+        };
+        Announcement: {
+            readonly id: number;
+            title: string;
+            body: string;
+            severity: components["schemas"]["SeverityEnum"];
+            product?: number | null;
+            organization_ids?: number[];
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            readonly created_by: number;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** Format: date-time */
+            readonly updated_at: string;
+            is_active?: boolean;
+        };
+        AnnouncementOrganization: {
+            readonly id: number;
+            name: string;
+            code: string;
+        };
+        AnnouncementRequest: {
+            title: string;
+            body: string;
+            severity: components["schemas"]["SeverityEnum"];
+            product?: number | null;
+            organization_ids?: number[];
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            is_active?: boolean;
         };
         AssignRequest: {
             version: number;
@@ -2009,6 +2119,18 @@ export interface components {
             code: string;
             kind: components["schemas"]["KindEnum"];
         };
+        PatchedAnnouncementRequest: {
+            title?: string;
+            body?: string;
+            severity?: components["schemas"]["SeverityEnum"];
+            product?: number | null;
+            organization_ids?: number[];
+            /** Format: date-time */
+            starts_at?: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            is_active?: boolean;
+        };
         PatchedIssueDraftEditRequest: {
             title?: string;
             description?: string;
@@ -2241,6 +2363,15 @@ export interface components {
         RolesRequest: {
             roles: components["schemas"]["RolesEnum"][];
         };
+        /**
+         * @description * `INFO` - Info
+         *     * `MAINTENANCE` - Maintenance
+         *     * `KNOWN_ISSUE` - Known issue
+         *     * `OUTAGE` - Outage
+         *     * `RESOLVED` - Resolved
+         * @enum {string}
+         */
+        SeverityEnum: "INFO" | "MAINTENANCE" | "KNOWN_ISSUE" | "OUTAGE" | "RESOLVED";
         SlaCounts: {
             ON_TRACK: number;
             AT_RISK: number;
@@ -2732,6 +2863,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortalUser"];
+                };
+            };
+        };
+    };
+    announcements_list: {
+        parameters: {
+            query?: {
+                active?: string;
+                product?: number;
+                severity?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"][];
+                };
+            };
+        };
+    };
+    announcements_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AnnouncementRequest"];
+                "multipart/form-data": components["schemas"]["AnnouncementRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"];
+                };
+            };
+        };
+    };
+    announcements_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                announcement_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAnnouncementRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAnnouncementRequest"];
+                "multipart/form-data": components["schemas"]["PatchedAnnouncementRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"];
+                };
+            };
+        };
+    };
+    announcements_active_list: {
+        parameters: {
+            query?: {
+                product?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveAnnouncement"][];
+                };
+            };
+        };
+    };
+    announcements_organizations_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementOrganization"][];
                 };
             };
         };

@@ -346,6 +346,128 @@ paths:
               schema:
                 $ref: '#/components/schemas/PortalUser'
           description: ''
+  /api/announcements/:
+    get:
+      operationId: announcements_list
+      parameters:
+      - in: query
+        name: active
+        schema:
+          type: string
+      - in: query
+        name: product
+        schema:
+          type: integer
+      - in: query
+        name: severity
+        schema:
+          type: string
+      tags:
+      - announcements
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Announcement'
+          description: ''
+    post:
+      operationId: announcements_create
+      tags:
+      - announcements
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnnouncementRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnnouncementRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+          description: ''
+  /api/announcements/{announcement_id}/:
+    patch:
+      operationId: announcements_partial_update
+      parameters:
+      - in: path
+        name: announcement_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - announcements
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAnnouncementRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAnnouncementRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAnnouncementRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+          description: ''
+  /api/announcements/active/:
+    get:
+      operationId: announcements_active_list
+      parameters:
+      - in: query
+        name: product
+        schema:
+          type: integer
+      tags:
+      - announcements
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActiveAnnouncement'
+          description: ''
+  /api/announcements/organizations/:
+    get:
+      operationId: announcements_organizations_list
+      tags:
+      - announcements
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AnnouncementOrganization'
+          description: ''
   /api/attachments/{id}/download/:
     get:
       operationId: attachments_download_retrieve
@@ -2885,6 +3007,36 @@ components:
           default: false
       required:
       - version
+    ActiveAnnouncement:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        body:
+          type: string
+          maxLength: 4000
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        product:
+          type: integer
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - body
+      - id
+      - severity
+      - starts_at
+      - title
     Analytics:
       type: object
       description: Structured analytics payload; component sections are intentionally
@@ -2968,6 +3120,106 @@ components:
             additionalProperties: {}
       required:
       - anchors
+    Announcement:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        body:
+          type: string
+          maxLength: 4000
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        product:
+          type: integer
+          nullable: true
+        organization_ids:
+          type: array
+          items:
+            type: integer
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_by:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        is_active:
+          type: boolean
+      required:
+      - body
+      - created_at
+      - created_by
+      - id
+      - severity
+      - starts_at
+      - title
+      - updated_at
+    AnnouncementOrganization:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        code:
+          type: string
+          maxLength: 20
+      required:
+      - code
+      - id
+      - name
+    AnnouncementRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        product:
+          type: integer
+          nullable: true
+        organization_ids:
+          type: array
+          items:
+            type: integer
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+      required:
+      - body
+      - severity
+      - starts_at
+      - title
     AssignRequest:
       type: object
       properties:
@@ -4404,6 +4656,35 @@ components:
       - id
       - kind
       - name
+    PatchedAnnouncementRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        product:
+          type: integer
+          nullable: true
+        organization_ids:
+          type: array
+          items:
+            type: integer
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
     PatchedIssueDraftEditRequest:
       type: object
       properties:
@@ -5035,6 +5316,20 @@ components:
             $ref: '#/components/schemas/RolesEnum'
       required:
       - roles
+    SeverityEnum:
+      enum:
+      - INFO
+      - MAINTENANCE
+      - KNOWN_ISSUE
+      - OUTAGE
+      - RESOLVED
+      type: string
+      description: |-
+        * `INFO` - Info
+        * `MAINTENANCE` - Maintenance
+        * `KNOWN_ISSUE` - Known issue
+        * `OUTAGE` - Outage
+        * `RESOLVED` - Resolved
     SlaCounts:
       type: object
       properties:
