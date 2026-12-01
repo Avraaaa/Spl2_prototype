@@ -2459,6 +2459,181 @@ paths:
               schema:
                 $ref: '#/components/schemas/TopicReviewResponse'
           description: ''
+  /api/sla/issues/:
+    get:
+      operationId: sla_issues_retrieve
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: string
+      tags:
+      - sla
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaResults'
+          description: ''
+  /api/sla/policies/:
+    get:
+      operationId: sla_policies_list
+      tags:
+      - sla
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Policy'
+          description: ''
+    post:
+      operationId: sla_policies_create
+      tags:
+      - sla
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+          description: ''
+  /api/sla/policies/{policy_id}/:
+    get:
+      operationId: sla_policies_retrieve
+      parameters:
+      - in: path
+        name: policy_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - sla
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+          description: ''
+    put:
+      operationId: sla_policies_update
+      parameters:
+      - in: path
+        name: policy_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - sla
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+          description: ''
+    patch:
+      operationId: sla_policies_partial_update
+      parameters:
+      - in: path
+        name: policy_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - sla
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPolicyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPolicyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPolicyRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+          description: ''
+    delete:
+      operationId: sla_policies_destroy
+      parameters:
+      - in: path
+        name: policy_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - sla
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/sla/summary/:
+    get:
+      operationId: sla_summary_retrieve
+      parameters:
+      - in: query
+        name: organization
+        schema:
+          type: integer
+      tags:
+      - sla
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaSummary'
+          description: ''
   /api/tasks/:
     get:
       operationId: tasks_list
@@ -4350,6 +4525,28 @@ components:
             maxLength: 254
           - type: string
             maxLength: 0
+    PatchedPolicyRequest:
+      type: object
+      properties:
+        organization:
+          type: integer
+          nullable: true
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        first_response_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        resolution_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        at_risk_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
     PatchedProductColorWriteRequest:
       type: object
       properties:
@@ -4424,6 +4621,67 @@ components:
           type: integer
           maximum: 365
           minimum: 1
+    Policy:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        organization:
+          type: integer
+          nullable: true
+        organization_name:
+          type: string
+          readOnly: true
+          nullable: true
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        first_response_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        resolution_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        at_risk_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+      required:
+      - first_response_hours
+      - id
+      - organization_name
+      - priority
+      - resolution_hours
+    PolicyRequest:
+      type: object
+      properties:
+        organization:
+          type: integer
+          nullable: true
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        first_response_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        resolution_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        at_risk_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+      required:
+      - first_response_hours
+      - priority
+      - resolution_hours
     PortalUser:
       type: object
       properties:
@@ -4777,6 +5035,90 @@ components:
             $ref: '#/components/schemas/RolesEnum'
       required:
       - roles
+    SlaCounts:
+      type: object
+      properties:
+        ON_TRACK:
+          type: integer
+        AT_RISK:
+          type: integer
+        BREACHED:
+          type: integer
+        MET:
+          type: integer
+        NOT_APPLICABLE:
+          type: integer
+      required:
+      - AT_RISK
+      - BREACHED
+      - MET
+      - NOT_APPLICABLE
+      - ON_TRACK
+    SlaPrioritySummary:
+      type: object
+      properties:
+        total:
+          type: integer
+        breached:
+          type: integer
+        breach_rate:
+          type: number
+          format: double
+      required:
+      - breach_rate
+      - breached
+      - total
+    SlaResults:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlaSnapshot'
+      required:
+      - results
+    SlaSnapshot:
+      type: object
+      properties:
+        issue_id:
+          type: integer
+        response:
+          $ref: '#/components/schemas/SlaTarget'
+        resolution:
+          $ref: '#/components/schemas/SlaTarget'
+      required:
+      - issue_id
+      - resolution
+      - response
+    SlaSummary:
+      type: object
+      properties:
+        counts:
+          $ref: '#/components/schemas/SlaCounts'
+        by_priority:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SlaPrioritySummary'
+      required:
+      - by_priority
+      - counts
+    SlaTarget:
+      type: object
+      properties:
+        state:
+          type: string
+        elapsed_hours:
+          type: number
+          format: double
+        remaining_hours:
+          type: number
+          format: double
+        completed:
+          type: boolean
+        paused:
+          type: boolean
+      required:
+      - state
     SubmitRequest:
       type: object
       properties:

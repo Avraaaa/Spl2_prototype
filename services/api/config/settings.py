@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "domains.search",
     "domains.feedback",
     "domains.macros",
+    "domains.sla",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

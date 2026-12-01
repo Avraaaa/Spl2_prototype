@@ -1292,6 +1292,70 @@ export interface paths {
         patch: operations["search_topics_partial_update"];
         trace?: never;
     };
+    "/api/sla/issues/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sla_issues_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sla/policies/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sla_policies_list"];
+        put?: never;
+        post: operations["sla_policies_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sla/policies/{policy_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sla_policies_retrieve"];
+        put: operations["sla_policies_update"];
+        post?: never;
+        delete: operations["sla_policies_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["sla_policies_partial_update"];
+        trace?: never;
+    };
+    "/api/sla/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["sla_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tasks/": {
         parameters: {
             query?: never;
@@ -1988,6 +2052,14 @@ export interface components {
             code?: string;
             contact_email?: string;
         };
+        PatchedPolicyRequest: {
+            organization?: number | null;
+            priority?: components["schemas"]["PriorityEnum"];
+            first_response_hours?: number;
+            resolution_hours?: number;
+            at_risk_percent?: number;
+            is_active?: boolean;
+        };
         PatchedProductColorWriteRequest: {
             color?: string;
         };
@@ -2014,6 +2086,24 @@ export interface components {
         };
         PatchedWorkflowSettingsRequest: {
             reopen_days?: number;
+        };
+        Policy: {
+            readonly id: number;
+            organization?: number | null;
+            readonly organization_name: string | null;
+            priority: components["schemas"]["PriorityEnum"];
+            first_response_hours: number;
+            resolution_hours: number;
+            at_risk_percent?: number;
+            is_active?: boolean;
+        };
+        PolicyRequest: {
+            organization?: number | null;
+            priority: components["schemas"]["PriorityEnum"];
+            first_response_hours: number;
+            resolution_hours: number;
+            at_risk_percent?: number;
+            is_active?: boolean;
         };
         PortalUser: {
             readonly id: number;
@@ -2150,6 +2240,42 @@ export interface components {
         RolesEnum: "ISSUE_OFFICER" | "ISSUE_VERIFIER" | "DATASOFT_ADMIN" | "SUPPORT_AGENT";
         RolesRequest: {
             roles: components["schemas"]["RolesEnum"][];
+        };
+        SlaCounts: {
+            ON_TRACK: number;
+            AT_RISK: number;
+            BREACHED: number;
+            MET: number;
+            NOT_APPLICABLE: number;
+        };
+        SlaPrioritySummary: {
+            total: number;
+            breached: number;
+            /** Format: double */
+            breach_rate: number;
+        };
+        SlaResults: {
+            results: components["schemas"]["SlaSnapshot"][];
+        };
+        SlaSnapshot: {
+            issue_id: number;
+            response: components["schemas"]["SlaTarget"];
+            resolution: components["schemas"]["SlaTarget"];
+        };
+        SlaSummary: {
+            counts: components["schemas"]["SlaCounts"];
+            by_priority: {
+                [key: string]: components["schemas"]["SlaPrioritySummary"];
+            };
+        };
+        SlaTarget: {
+            state: string;
+            /** Format: double */
+            elapsed_hours?: number;
+            /** Format: double */
+            remaining_hours?: number;
+            completed?: boolean;
+            paused?: boolean;
         };
         SubmitRequest: {
             comment?: string;
@@ -4603,6 +4729,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicReviewResponse"];
+                };
+            };
+        };
+    };
+    sla_issues_retrieve: {
+        parameters: {
+            query?: {
+                ids?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaResults"];
+                };
+            };
+        };
+    };
+    sla_policies_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Policy"][];
+                };
+            };
+        };
+    };
+    sla_policies_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PolicyRequest"];
+                "multipart/form-data": components["schemas"]["PolicyRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Policy"];
+                };
+            };
+        };
+    };
+    sla_policies_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Policy"];
+                };
+            };
+        };
+    };
+    sla_policies_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PolicyRequest"];
+                "multipart/form-data": components["schemas"]["PolicyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Policy"];
+                };
+            };
+        };
+    };
+    sla_policies_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sla_policies_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policy_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedPolicyRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedPolicyRequest"];
+                "multipart/form-data": components["schemas"]["PatchedPolicyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Policy"];
+                };
+            };
+        };
+    };
+    sla_summary_retrieve: {
+        parameters: {
+            query?: {
+                organization?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlaSummary"];
                 };
             };
         };

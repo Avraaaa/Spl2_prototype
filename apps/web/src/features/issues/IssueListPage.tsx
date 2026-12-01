@@ -14,6 +14,7 @@ import { useDisplayColors } from '../ui/useDisplayColors';
 import { formatDate } from '../ui/format';
 import { PRIORITY_CODES, priorityLabel, STATUS_CODES, statusLabel, TYPE_CODES, typeLabel } from '../ui/labels';
 import { useBanks, useIssues, type IssueFilters } from './hooks';
+import { SlaChip, useSlaSnapshots } from '../sla/sla';
 
 export type ListMode = 'all' | 'queue' | 'mine' | 'awaiting';
 
@@ -47,6 +48,8 @@ export function IssueListPage({ me, mode = 'all' }: { me: PortalUser; mode?: Lis
   const [filters, setFilters] = useState({ status: '', request_type: '', priority: '', search: '', organization: '', label: '' });
   const fixed = config.fixed;
   const issues = useIssues({ ...filters, ...fixed, status: fixed.status ?? filters.status });
+  const sla = useSlaSnapshots((issues.data ?? []).map(issue => issue.id));
+  const slaByIssue = new Map((sla.data ?? []).map(item => [item.issue_id, item]));
   const banks = useBanks(staff);
   const labels = useQuery({
     queryKey: ['search-labels'],
@@ -140,6 +143,7 @@ export function IssueListPage({ me, mode = 'all' }: { me: PortalUser; mode?: Lis
                 <th>Reference</th>
                 {staff && <th>Bank</th>}
                 <th>Title</th>
+                <th>SLA</th>
                 <th>Type</th>
                 <th>Product</th>
                 <th>Priority</th>
@@ -157,6 +161,7 @@ export function IssueListPage({ me, mode = 'all' }: { me: PortalUser; mode?: Lis
                   </td>
                   {staff && <td>{issue.organization_name}</td>}
                   <td>{issue.title || 'Untitled draft'}</td>
+                  <td><SlaChip snapshot={slaByIssue.get(issue.id)} /></td>
                   <td><ColorChip color={colors.data?.request_types[issue.request_type ?? '']}>{typeLabel(issue.request_type)}</ColorChip></td>
                   <td>{issue.product_name ? <ColorChip color={colors.data?.products[String(issue.product)]}>{issue.product_name}</ColorChip> : '—'}</td>
                   <td>{priorityLabel(issue.priority)}</td>

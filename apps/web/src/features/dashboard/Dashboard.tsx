@@ -13,6 +13,7 @@ import { ColorChip } from '../ui/ColorChip';
 import { formatDate } from '../ui/format';
 import { statusLabel, typeLabel } from '../ui/labels';
 import { useDisplayColors } from '../ui/useDisplayColors';
+import { SlaDashboardTile } from '../sla/sla';
 
 type Counts = components['schemas']['DashboardCounts'];
 
@@ -225,6 +226,7 @@ export function Dashboard({ me }: { me: PortalUser }) {
       />
       {counts.isError && <ErrorState error={counts.error} />}
       {counts.isPending && <LoadingState label="Loading counts…" />}
+      <SlaDashboardTile />
       {staff ? <ConsoleDashboard counts={counts.data} /> : <ClientDashboard me={me} counts={counts.data} />}
     </section>
   );

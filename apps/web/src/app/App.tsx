@@ -24,6 +24,7 @@ import { AdminFrame, WorkflowSettingsPage } from '../features/tenants/AdminFrame
 import { UsersAdminPage } from '../features/tenants/UsersAdminPage';
 import { LabelAdminPage } from '../features/tenants/LabelAdminPage';
 import { IntelligenceAdminPage } from '../features/tenants/IntelligenceAdminPage';
+import { SlaAdminPage } from '../features/sla/SlaAdminPage';
 import { Shell } from './Shell';
 import { TemplatesPage } from '../features/macros/TemplatesPage';
 
@@ -75,6 +76,7 @@ export function App() {
       <Route path="/admin/labels" element={page(() => <AdminFrame><LabelAdminPage /></AdminFrame>)} />
       <Route path="/admin/colors" element={page(() => <AdminFrame><ColorsAdminPage /></AdminFrame>)} />
       <Route path="/admin/intelligence" element={page(() => <AdminFrame><IntelligenceAdminPage /></AdminFrame>)} />
+      <Route path="/admin/sla" element={page(() => <AdminFrame><SlaAdminPage /></AdminFrame>)} />
       <Route path="/admin/settings" element={page(() => <AdminFrame><WorkflowSettingsPage /></AdminFrame>)} />
       {/* ANCHOR P8-T2 routes (audit log) */}
       <Route path="/admin/audit" element={page(() => <AdminFrame><AuditLogPage /></AdminFrame>)} />

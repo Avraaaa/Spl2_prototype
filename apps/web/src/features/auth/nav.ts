@@ -21,7 +21,7 @@ export function navFor(user: RoleHolder): NavItem[] {
       { to: '/reports', label: 'Reports' },
       { to: '/analytics', label: 'Analytics' },
     ];
-    if (hasRole(user, 'DATASOFT_ADMIN')) items.push({ to: '/admin', label: 'Admin' });
+    if (hasRole(user, 'DATASOFT_ADMIN')) items.push({ to: '/admin', label: 'Admin' }, { to: '/admin/sla', label: 'SLA policies' });
     return items;
   }
   const items: NavItem[] = [

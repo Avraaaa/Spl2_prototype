@@ -21,6 +21,7 @@ import { ISSUE_KEY, useIssue } from './hooks';
 import { eventLines, eventTitle } from './timeline';
 import { canRequestOriginalText, originalTextAction, type OriginalTextState } from './originalText';
 import { IssuePreviewDialog } from './IssuePreviewDialog';
+import { SlaChip, useSlaSnapshots } from '../sla/sla';
 
 type Issue = components['schemas']['Issue'];
 
@@ -274,6 +275,7 @@ export function IssueDetailPage({ me }: { me: PortalUser }) {
   const colors = useDisplayColors();
   const id = Number(useParams().id);
   const issue = useIssue(id);
+  const sla = useSlaSnapshots(issue.data ? [issue.data.id] : []);
   if (!Number.isInteger(id) || id <= 0) return <p className="alert error">Request unavailable.</p>;
   if (issue.isPending) return <LoadingState label="Loading request…" />;
   if (issue.isError || !issue.data) return <ErrorState error={issue.error ?? new Error('Request unavailable')} />;
@@ -287,6 +289,7 @@ export function IssueDetailPage({ me }: { me: PortalUser }) {
         <h1>{row.title || 'Untitled draft'}</h1>
         <div className="meta">
           <StatusBadge status={row.status} />
+          <SlaChip snapshot={sla.data?.[0]} />
           <span>{row.organization_name}</span>
           <span>{priorityLabel(row.priority)} priority</span>
           <ColorChip color={colors.data?.request_types[row.request_type ?? '']}>{typeLabel(row.request_type)}</ColorChip>
