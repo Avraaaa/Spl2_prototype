@@ -20,6 +20,7 @@ import { deliverySummary } from './delivery';
 import { ISSUE_KEY, useIssue } from './hooks';
 import { eventLines, eventTitle } from './timeline';
 import { canRequestOriginalText, originalTextAction, type OriginalTextState } from './originalText';
+import { IssuePreviewDialog } from './IssuePreviewDialog';
 
 type Issue = components['schemas']['Issue'];
 
@@ -126,6 +127,7 @@ function Timeline({ row }: { row: Issue }) {
 
 function DuplicateReview({ row, me }: { row: Issue; me: PortalUser }) {
   const qc = useQueryClient();
+  const [previewIssueId, setPreviewIssueId] = useState<number | null>(null);
   const candidates = useQuery({
     queryKey: ['duplicate-candidates', row.id],
     enabled: isStaff(me),
@@ -142,7 +144,7 @@ function DuplicateReview({ row, me }: { row: Issue; me: PortalUser }) {
       });
       if (!data) throw new Error(errorMessage(error));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['duplicate-candidates', row.id] }); qc.invalidateQueries({ queryKey: ISSUE_KEY }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['duplicate-candidates', row.id] }); qc.invalidateQueries({ queryKey: ISSUE_KEY }); setPreviewIssueId(null); },
   });
   if (!isStaff(me)) return null;
   const duplicates = candidates.data?.duplicates ?? [];
@@ -157,7 +159,7 @@ function DuplicateReview({ row, me }: { row: Issue; me: PortalUser }) {
         const closed = candidate.status === 'CLOSED';
         return (
           <div className="suggestion-row" key={candidate.id}>
-            <span><strong>{typeof candidate.reference === 'string' ? candidate.reference : `Request ${candidate.id}`}</strong> · {candidate.title}</span>
+            <span><button type="button" className="issue-preview-link" onClick={() => setPreviewIssueId(candidate.id as number)}>{typeof candidate.reference === 'string' ? candidate.reference : `Request ${candidate.id}`} · {candidate.title}</button></span>
             <span className="actions">
               <button className="btn small" disabled={review.isPending} onClick={() => review.mutate({ candidateIssue: candidate.id as number, decision: 'confirmed' })}>Confirm</button>
               {closed && <button className="btn small" disabled={review.isPending} onClick={() => review.mutate({ candidateIssue: candidate.id as number, decision: 'recurring' })}>Recurring</button>}
@@ -167,6 +169,22 @@ function DuplicateReview({ row, me }: { row: Issue; me: PortalUser }) {
         );
       })}
       {review.isError && <p className="alert error small">{review.error.message}</p>}
+      {previewIssueId !== null && <IssuePreviewDialog
+        id={previewIssueId}
+        onClose={() => setPreviewIssueId(null)}
+        onNavigate={() => setPreviewIssueId(null)}
+        actionError={review.isError ? review.error.message : undefined}
+        footerActions={(() => {
+          const candidate = duplicates.find(item => item.id === previewIssueId);
+          if (!candidate) return null;
+          const decisions = [
+            <button key="confirmed" className="btn small" disabled={review.isPending} onClick={() => review.mutate({ candidateIssue: previewIssueId, decision: 'confirmed' })}>Confirm</button>,
+            ...(candidate.status === 'CLOSED' ? [<button key="recurring" className="btn small" disabled={review.isPending} onClick={() => review.mutate({ candidateIssue: previewIssueId, decision: 'recurring' })}>Recurring</button>] : []),
+            <button key="dismissed" className="btn small ghost" disabled={review.isPending} onClick={() => review.mutate({ candidateIssue: previewIssueId, decision: 'dismissed' })}>Dismiss</button>,
+          ];
+          return decisions;
+        })()}
+      />}
     </section>
   );
 }
@@ -281,7 +299,7 @@ export function IssueDetailPage({ me }: { me: PortalUser }) {
       <div className="detail-layout">
         <div className="stack main-col">
           <Details row={row} />
-          <DuplicateReview row={row} me={me} />
+          <DuplicateReview key={row.id} row={row} me={me} />
           <Delivery row={row} />
           <Timeline row={row} />
           <Conversation id={id} me={me} />

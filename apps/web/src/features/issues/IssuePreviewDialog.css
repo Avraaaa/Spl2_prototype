@@ -1,0 +1,80 @@
+.issue-preview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(15 23 42 / 55%);
+}
+
+.issue-preview-dialog {
+  width: min(760px, 100%);
+  max-height: min(86vh, 900px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.issue-preview-header,
+.issue-preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.issue-preview-header h2,
+.issue-preview-header p,
+.issue-preview-content h3,
+.issue-preview-content h4,
+.issue-preview-description p { margin: 0; }
+.issue-preview-header h2 { font-size: 1.15rem; }
+.issue-preview-close {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.issue-preview-content { overflow: auto; padding: 20px; }
+.issue-preview-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.issue-preview-reference { margin: 0; color: var(--muted); font-size: .85rem; font-weight: 700; }
+.issue-preview-content h3 { margin-top: 8px; font-size: 1.3rem; }
+.issue-preview-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 20px 0; }
+.issue-preview-facts dt { color: var(--muted); font-size: .76rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.issue-preview-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.issue-preview-description { padding-top: 16px; border-top: 1px solid var(--border); }
+.issue-preview-description h4 { margin-bottom: 6px; }
+.issue-preview-footer { justify-content: flex-end; border-top: 1px solid var(--border); border-bottom: 0; }
+.issue-preview-link {
+  padding: 0;
+  border: 0;
+  color: var(--primary);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.issue-preview-link:hover { color: var(--primary-strong); }
+
+@media (max-width: 480px) {
+  .issue-preview-backdrop { padding: 0; }
+  .issue-preview-dialog { width: 100%; height: 100%; max-height: none; border: 0; border-radius: 0; }
+  .issue-preview-header, .issue-preview-footer { padding: 14px 16px; }
+  .issue-preview-content { padding: 16px; }
+  .issue-preview-facts { grid-template-columns: 1fr; gap: 10px; }
+}

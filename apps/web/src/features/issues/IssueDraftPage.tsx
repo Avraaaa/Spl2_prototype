@@ -22,6 +22,7 @@ import {
   type DraftErrors,
 } from './draftForm';
 import { ISSUE_KEY, useIssue, useIssues, useProducts } from './hooks';
+import { IssuePreviewDialog } from './IssuePreviewDialog';
 import {
   ATTACHMENT_ACCEPT,
   attachmentKind,
@@ -106,6 +107,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
   const [labelTouched, setLabelTouched] = useState(false);
   const [submissionComment, setSubmissionComment] = useState('');
   const [maskReviewOpen, setMaskReviewOpen] = useState(false);
+  const [previewIssueId, setPreviewIssueId] = useState<number | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSuggestionInput({ title: draft.title ?? '', description: draft.description ?? '', product: draft.product ?? null, module: draft.module ?? null }), 500);
@@ -341,7 +343,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
               const status = typeof row.status === 'string' ? row.status : '';
               return (
                 <div className="suggestion-row" key={candidateId}>
-                  <span><strong>{typeof row.reference === 'string' ? row.reference : `Match ${index + 1}`}</strong> · {row.title}<small className="muted">{statusLabel(status)}</small></span>
+                  <span><button type="button" className="issue-preview-link" onClick={() => setPreviewIssueId(candidateId)}>{typeof row.reference === 'string' ? row.reference : `Match ${index + 1}`} · {row.title}</button><small className="muted">{statusLabel(status)}</small></span>
                   <button type="button" className="btn small ghost" onClick={() => feedback.mutate(candidateId)} disabled={feedback.isPending}>Not a match</button>
                 </div>
               );
@@ -526,6 +528,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
           </button>
         </div>
       </form>
+      {previewIssueId !== null && <IssuePreviewDialog id={previewIssueId} openInNewTab onClose={() => setPreviewIssueId(null)} />}
     </section>
   );
 }

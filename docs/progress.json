@@ -40,9 +40,10 @@
     "P9-T1",
     "P8-T3",
     "P8-T5",
-    "P8-T4"
+    "P8-T4",
+    "P9-T3"
   ],
-  "last_updated": "2026-11-29",
+  "last_updated": "2026-12-01",
   "note": "Native Windows execution (no Docker/Codex available): tasks implemented directly with the same tests-first protocol; gates below are the native equivalents of docs/tasks.json gates.",
   "evidence": {
     "P0-T1": {
@@ -784,6 +785,30 @@
         "[follow-up] The stages admin page leaves the down button enabled for the last stage. Clicking it sends a PATCH that leaves the ordering unchanged. Disable the button at the end of the group and cover reordering through the API.",
         "[follow-up] Stage names are stored verbatim and copied into audit payloads. Apply the repository's sensitive-text masking before persisting either copy.",
         "[follow-up] The review used the supplied diff, status output, requirements, implementation excerpt, security invariants, and five reported exit-zero gates. Local process startup failed, so I could not read learning.md, independently verify the working tree, or rerun the gates."
+      ]
+    },
+    "P9-T3": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 2,
+      "base": "825cff843f52513147c16d2ff614634b258cd991",
+      "follow_ups": [
+        "[follow-up] Acceptance test coverage is largely missing. The new tests cover only the href and target/rel helpers, the 403/404 message mapping and the Escape key check. Nothing tests that clicking the reference opens the dialog with fetched details, that X, Escape or backdrop close it, that focus returns, or that the error state renders. @testing-library and jsdom are not installed (learning.md section 5) and package.json is outside the task allow list. Per learning.md section 8, click through the dialog in a real browser as DataSoft staff on the detail page and as an Issue Officer on the draft page.",
+        "[follow-up] 'The last few comments' are not shown. IssueSerializer appears to expose events but no comments field, so the acceptance condition 'if the detail payload provides them' does not apply as far as the inspected serializer shows. Confirm this is the intended outcome.",
+        "[follow-up] IssueDetailPage.tsx DuplicateReview: review.error is shared across rows. A failed Confirm or Dismiss on one candidate still appears inside the preview dialog opened later for another candidate. Call review.reset() when opening or closing the preview.",
+        "[follow-up] IssueDetailPage.tsx DuplicateReview: after a successful decision, the dialog closes through setPreviewIssueId(null) rather than the dialog's close(), so focus is not restored and falls to the document body.",
+        "[follow-up] IssuePreviewDialog.tsx PreviewDetails: the module name is looked up from /api/products/, which lists only active products. A request on a deactivated product shows '—' for the module, and so does the dialog while products are still loading.",
+        "[follow-up] IssuePreviewDialog.tsx usePreviewIssue: if a background refetch fails (for example, access is lost), TanStack Query keeps the cached data, so the old details render alongside the error. Render the details only when !issue.isError.",
+        "[follow-up] IssuePreviewDialog.tsx: page scrolling and background content are not locked or marked inert while the modal is open. A drag that starts inside the dialog and ends on the backdrop may also close it.",
+        "[follow-up] previewRequestHref and previewLinkTarget are exported from a component file alongside the component. Move them to previewDialog.logic.ts to match the existing pure-logic pattern."
       ]
     }
   },
