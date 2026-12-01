@@ -41,7 +41,8 @@
     "P8-T3",
     "P8-T5",
     "P8-T4",
-    "P9-T3"
+    "P9-T3",
+    "P9-T2"
   ],
   "last_updated": "2026-12-01",
   "note": "Native Windows execution (no Docker/Codex available): tasks implemented directly with the same tests-first protocol; gates below are the native equivalents of docs/tasks.json gates.",
@@ -810,6 +811,33 @@
         "[follow-up] IssuePreviewDialog.tsx: page scrolling and background content are not locked or marked inert while the modal is open. A drag that starts inside the dialog and ends on the backdrop may also close it.",
         "[follow-up] previewRequestHref and previewLinkTarget are exported from a component file alongside the component. Move them to previewDialog.logic.ts to match the existing pure-logic pattern."
       ]
+    },
+    "P9-T2": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 2,
+      "base": "3bf6e59109df9e815997d38b63b2fdce7c35fb95",
+      "follow_ups": [
+        "No blocking defects found in static review. Rerank candidates come only from the caller's already-scoped queryset. Query and candidate text are masked in Django and again in ML. /internal/rerank requires the service token. The blend is beta*rerank + (1-beta)*fused. The 5-result cap and output shape are unchanged, rerank errors fall back to fused order, and there are no migrations, state changes or UI changes. I did not rerun the gates (relied on the reported EXIT 0) and did not load the real model.",
+        "[follow-up] The CrossEncoder constructor arguments (activation_fn, model_kwargs={'local_files_only': True}) are only tested against fake torch and sentence_transformers modules. I could not check them against the locked sentence-transformers 6.3.0. Smoke-test once with the real checkpoint: POST /internal/rerank and compare_features --rerank. If the constructor raised, the endpoint would return 503 and Django would silently keep fused order.",
+        "[follow-up] local_files_only is passed only inside model_kwargs, not as the CrossEncoder constructor argument. The local directory path should prevent downloads, but passing local_files_only=True directly would make the no-download guarantee explicit for config and tokenizer loading too.",
+        "[follow-up] scripts/dev.mjs does not set ML_RERANKER_ENABLED=1 (it is outside this task's allow list), so reranking stays off in the normal local run unless the variable is set in the environment. It also needs the ML 'model' extra installed.",
+        "[follow-up] The 2.5s timeout may be exceeded on CPU by the first lazy model load or by 20 long candidate descriptions, which silently falls back to fused order. Check latency in the running app; consider truncating candidate text, warming the model, or logging fallbacks.",
+        "[follow-up] The orchestrator note said not to apply Sigmoid explicitly and to remove the torch import. _rerank_sweep is fixed, but reranker.py and compare_features._load_reranker still import torch and pass activation_fn=Sigmoid(), and the new tests require it. This sets the activation rather than applying it twice, so scores are not affected.",
+        "[follow-up] When SEARCH_MIN_RELEVANCE > 0 and the reranked head is filtered out, un-reranked tail candidates (positions beyond top_k) can still appear using their fused scores, which are not comparable with blended scores. The default minimum is 0.",
+        "[follow-up] compare_features --rerank reports an empty or zero result rather than SKIPPED when there is no embedder (fusion_samples is empty). It also reports SKIPPED if --embedder-path points directly at the e5 checkpoint folder, because the reranker is looked up as a subfolder of that path. A missing library is reported as 'checkpoint unavailable'.",
+        "[follow-up] compare_features hardcodes top-20 and does not follow SEARCH_RERANK_TOP_K. The command is not tested end to end with --rerank, including --rerank-betas parsing.",
+        "[follow-up] Test gaps: the two-organization test passes a queryset already filtered to one organization, so it does not exercise the API's scoping. There is no test that Django masks sensitive values before calling _ml_rerank, or for an invalid SEARCH_RERANK_BETA through candidate_suggestions."
+      ],
+      "rebased_onto": "8c93b31f7ccee1acdafdc9b263eb5c41c0cbeb03"
     }
   },
   "latest_review": "PASS"

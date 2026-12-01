@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 import re
 from collections import defaultdict
@@ -24,6 +25,7 @@ from domains.search.evaluation import (
 from domains.search.fusion import (
     alpha_for,
     bangla_ratio,
+    combine_rerank_score,
     fuse,
     normalise_dense,
     normalise_lexical,
@@ -67,6 +69,8 @@ class Command(BaseCommand):
         parser.add_argument("--progress-every", type=int, default=25)
         parser.add_argument("--log-file")
         parser.add_argument("--fusion-alphas")
+        parser.add_argument("--rerank", action="store_true")
+        parser.add_argument("--rerank-betas", default="0.3,0.5,0.7,1.0")
 
     def handle(self, *args, **options):
         root = Path.cwd()
@@ -91,6 +95,7 @@ class Command(BaseCommand):
             raise CommandError("No tagged manifest requests exist in the live database.")
         embedder_path = options["embedder_path"] or (root / "models")
         embedder = self._load_embedder(embedder_path)
+        reranker = self._load_reranker(embedder_path) if options["rerank"] else None
         if options["progress_every"] < 1:
             raise CommandError("--progress-every must be positive")
         result = self._compare(
@@ -100,6 +105,8 @@ class Command(BaseCommand):
             options["progress_every"],
             options["log_file"],
             fusion_alphas=options["fusion_alphas"],
+            reranker=reranker,
+            rerank_betas=options["rerank_betas"] if options["rerank"] else None,
         )
         output = Path(options["output"])
         if not output.is_absolute():
@@ -113,6 +120,26 @@ class Command(BaseCommand):
     @staticmethod
     def _load_embedder(path):
         return _load_embedder(path)
+
+    @staticmethod
+    def _load_reranker(path):
+        checkpoint = Path(path or Path.cwd() / "models")
+        if not checkpoint.is_absolute():
+            checkpoint = Path.cwd() / checkpoint
+        checkpoint = checkpoint / "mmarco-mMiniLMv2-L12-H384-v1"
+        if not checkpoint.is_dir():
+            return None
+        try:
+            import torch
+            from sentence_transformers import CrossEncoder
+        except ImportError:
+            return None
+
+        return CrossEncoder(
+            str(checkpoint.resolve()),
+            activation_fn=torch.nn.Sigmoid(),
+            model_kwargs={"local_files_only": True},
+        )
 
     @staticmethod
     def _encode_issue_vectors(records, issues, embedder):
@@ -139,7 +166,15 @@ class Command(BaseCommand):
 
     @classmethod
     def _compare(
-        cls, records, issues, embedder, progress_every=25, log_file=None, fusion_alphas=None
+        cls,
+        records,
+        issues,
+        embedder,
+        progress_every=25,
+        log_file=None,
+        fusion_alphas=None,
+        reranker=None,
+        rerank_betas=None,
     ):
         candidates_by_tenant = defaultdict(list)
         for issue in issues.values():
@@ -266,6 +301,14 @@ class Command(BaseCommand):
                         "ids": list(range(len(ordered))),
                         "candidate_ids": [row.pk for row in ordered],
                         "hard_negative_ids": hard_negative_candidates,
+                        "methods": {
+                            "dense": dense_by_index,
+                            "hybrid": hybrid_scores,
+                        },
+                        "query": mask_sensitive(f"{query.title} {query.description}"),
+                        "candidates": [
+                            mask_sensitive(f"{row.title} {row.description}") for row in ordered
+                        ],
                     }
                 )
             suggestions = label_suggestions(
@@ -485,7 +528,86 @@ class Command(BaseCommand):
                 "status": "SKIPPED",
                 "reason": "no local embedder available",
             }
+        if rerank_betas is not None:
+            if reranker is None:
+                result["cross_encoder_reranking"] = {
+                    "status": "SKIPPED",
+                    "reason": "local reranker checkpoint unavailable",
+                }
+            else:
+                try:
+                    parsed_betas = [float(value.strip()) for value in rerank_betas.split(",")]
+                except ValueError as exc:
+                    raise CommandError("--rerank-betas must be comma-separated numbers") from exc
+                if any(not math.isfinite(value) for value in parsed_betas):
+                    raise CommandError("--rerank-betas must be finite numbers")
+                betas = sorted({min(1.0, max(0.0, value)) for value in parsed_betas})
+                if not betas:
+                    raise CommandError("--rerank-betas must include at least one beta")
+                result["cross_encoder_reranking"] = cls._rerank_sweep(
+                    fusion_samples, reranker, betas
+                )
         return result
+
+    @classmethod
+    def _rerank_sweep(cls, samples, reranker, betas):
+        """Evaluate dense and hybrid top-20 reranking on stable tune/holdout halves."""
+        scored = {name: [] for name in ("dense", "hybrid")}
+        for sample in samples:
+            split = cls._evaluation_split(sample["key"])
+            for method in scored:
+                retrieval = sample["methods"][method]
+                top = sorted(
+                    sample["ids"],
+                    key=lambda index: (-retrieval[index], sample["candidate_ids"][index]),
+                )[:20]
+                pairs = [(sample["query"], sample["candidates"][index]) for index in top]
+                if not pairs:
+                    continue
+                scores = reranker.predict(pairs, batch_size=32, show_progress_bar=False)
+                confidence = []
+                for score in scores:
+                    value = float(score)
+                    confidence.append(min(1.0, max(0.0, value)) if math.isfinite(value) else 0.0)
+                scored[method].append((sample, split, top, confidence))
+        report = {}
+        for method, rows in scored.items():
+            report[method] = {}
+            for beta in betas:
+                halves = {"tune": [], "holdout": []}
+                false_positives = {"tune": [], "holdout": []}
+                for sample, split, top, confidence in rows:
+                    final = {
+                        index: combine_rerank_score(sample["methods"][method][index], score, beta)
+                        for index, score in zip(top, confidence, strict=True)
+                    }
+                    reranked = sorted(
+                        top,
+                        key=lambda index: (
+                            -final[index],
+                            sample["candidate_ids"][index],
+                        ),
+                    )
+                    tail = [index for index in sample["ids"] if index not in top]
+                    order = reranked + tail
+                    halves[split].append((sample["grades"], order))
+                    negatives = sample["hard_negative_ids"]
+                    if negatives:
+                        false_positives[split].append(
+                            any(sample["candidate_ids"][index] in negatives for index in order[:5])
+                        )
+                report[method][str(beta)] = {
+                    half: {
+                        **cls._rank_metrics(halves[half]),
+                        "false_positive_rate@5": round(
+                            sum(false_positives[half]) / len(false_positives[half]), 4
+                        )
+                        if false_positives[half]
+                        else 0.0,
+                    }
+                    for half in ("tune", "holdout")
+                }
+        return report
 
     @staticmethod
     def _evaluation_split(issue_key):

@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from app.embedding import load_local_sentence_transformer
 from app.masking import mask_text
 from app.ranking import semantic_scores
+from app.reranker import rerank_scores
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +60,15 @@ class RankRequest(BaseModel):
 
 
 class RankResponse(BaseModel):
+    scores: list[float]
+
+
+class RerankRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=20000)
+    candidates: list[str] = Field(min_length=1, max_length=30)
+
+
+class RerankResponse(BaseModel):
     scores: list[float]
 
 
@@ -126,3 +136,20 @@ def rank(payload: RankRequest) -> RankResponse:
             status_code=503, detail=f"Local model unavailable: {type(exc).__name__}"
         ) from exc
     return RankResponse(scores=scores)
+
+
+@app.post("/internal/rerank", response_model=RerankResponse, dependencies=[Depends(service_auth)])
+def rerank(payload: RerankRequest) -> RerankResponse:
+    if os.getenv("ML_RERANKER_ENABLED") != "1":
+        raise HTTPException(status_code=503, detail="Local reranker disabled")
+    try:
+        scores = rerank_scores(
+            mask_text(payload.query), [mask_text(item) for item in payload.candidates]
+        )
+        if len(scores) != len(payload.candidates):
+            raise ValueError("Invalid reranker scores")
+        return RerankResponse(scores=[min(1.0, max(0.0, score)) for score in scores])
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503, detail=f"Local reranker unavailable: {type(exc).__name__}"
+        ) from exc

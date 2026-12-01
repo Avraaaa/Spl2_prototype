@@ -5,7 +5,8 @@ import os
 import re
 from collections.abc import Iterable
 from datetime import timedelta
-from math import log
+from http.client import HTTPException
+from math import isfinite, log
 from typing import cast
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -28,7 +29,7 @@ from .embeddings import (
     embedding_input,
     query_text,
 )
-from .fusion import alpha_for, fuse, normalise_dense, normalise_lexical
+from .fusion import alpha_for, combine_rerank_score, fuse, normalise_dense, normalise_lexical
 from .models import IssueLabelSelection, Label, LabelConfidenceThreshold, TopicProposal
 
 TOKEN = re.compile(r"[\w\u0980-\u09ff]{2,}", re.UNICODE)
@@ -69,6 +70,47 @@ def _ml_embeddings(texts: list[str]) -> list[list[float]] | None:
         return [[float(value) for value in vector] for vector in vectors]
     except (OSError, URLError, ValueError, TypeError, KeyError):
         return None
+
+
+def _ml_rerank(query: str, candidates: list[str]) -> list[float] | None:
+    base = os.getenv("ML_SERVICE_URL", "").rstrip("/")
+    token = os.getenv("ML_SHARED_TOKEN", "")
+    if not base or not token or os.getenv("SEARCH_RERANK_ENABLED", "1") == "0":
+        return None
+    request = Request(
+        f"{base}/internal/rerank",
+        data=json.dumps({"query": query, "candidates": candidates}).encode(),
+        headers={"Content-Type": "application/json", "X-Service-Token": token},
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=2.5) as response:
+            scores = json.loads(response.read().decode()).get("scores")
+        if not isinstance(scores, list) or len(scores) != len(candidates):
+            return None
+        values = [float(score) for score in scores]
+        if any(not isfinite(score) for score in values):
+            return None
+        return [min(1.0, max(0.0, score)) for score in values]
+    except (
+        OSError,
+        URLError,
+        HTTPException,
+        ValueError,
+        TypeError,
+        KeyError,
+        AttributeError,
+        OverflowError,
+    ):
+        return None
+
+
+def _rerank_top_k() -> int:
+    try:
+        value = int(os.getenv("SEARCH_RERANK_TOP_K", "20"))
+    except (TypeError, ValueError):
+        value = 20
+    return max(1, min(30, value))
 
 
 def candidate_suggestions(
@@ -152,15 +194,40 @@ def candidate_suggestions(
         (issue for issue_id, issue in candidate_by_id.items() if issue_id in fused),
         key=lambda issue: (-fused[issue.pk], -issue.pk),
     )
+    final_scores = dict(fused)
+    top_k = _rerank_top_k()
+    rerank_candidates = ranked[:top_k]
+    if rerank_candidates:
+        masked_candidates = [
+            mask_sensitive(f"{issue.title}\n{issue.description}") for issue in rerank_candidates
+        ]
+        rerank_scores = _ml_rerank(query_value, masked_candidates)
+        if rerank_scores is not None:
+            try:
+                beta = float(os.getenv("SEARCH_RERANK_BETA", "0.7"))
+            except ValueError:
+                beta = 0.7
+            if not isfinite(beta):
+                beta = 0.7
+            for rerank_issue, score in zip(rerank_candidates, rerank_scores, strict=True):
+                final_scores[rerank_issue.pk] = combine_rerank_score(
+                    fused[rerank_issue.pk], score, beta
+                )
+            reranked_ids = {issue.pk for issue in rerank_candidates}
+            reranked = sorted(
+                rerank_candidates, key=lambda issue: (-final_scores[issue.pk], -issue.pk)
+            )
+            tail = [issue for issue in ranked if issue.pk not in reranked_ids]
+            ranked = reranked + tail
     minimum = float(os.getenv("SEARCH_MIN_RELEVANCE", "0"))
-    ranked = [issue for issue in ranked if fused[issue.pk] >= minimum]
+    ranked = [issue for issue in ranked if final_scores[issue.pk] >= minimum]
     return [
         {
             "id": issue.pk,
             "reference": issue.reference,
             "title": issue.title,
             "status": issue.status,
-            "score": round(fused[issue.pk], 4),
+            "score": round(final_scores[issue.pk], 4),
             "evidence": sorted(query_tokens & _tokens(f"{issue.title} {issue.description}"))[:8],
         }
         for issue in ranked[:5]
