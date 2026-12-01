@@ -299,6 +299,7 @@ export function IssueDetailPage({ me }: { me: PortalUser }) {
       <div className="detail-layout">
         <div className="stack main-col">
           <Details row={row} />
+          <SatisfactionCard issueId={row.id} status={row.status ?? ''} me={me} />
           <DuplicateReview key={row.id} row={row} me={me} />
           <Delivery row={row} />
           <Timeline row={row} />
@@ -311,6 +312,52 @@ export function IssueDetailPage({ me }: { me: PortalUser }) {
       </div>
     </section>
   );
+}
+
+function SatisfactionCard({ issueId, status, me }: { issueId: number; status: string; me: PortalUser }) {
+  const qc = useQueryClient();
+  const [score, setScore] = useState(0);
+  const [comment, setComment] = useState('');
+  const eligible = status === 'VERIFIED' || status === 'CLOSED';
+  const bankUser = me.organization.kind === 'BANK';
+  const rating = useQuery({
+    queryKey: ['feedback-rating', issueId],
+    enabled: eligible,
+    queryFn: async () => {
+      const { data, error } = await api.GET('/api/feedback/ratings/', { params: { query: { issue: issueId } } });
+      if (!data) throw new Error(errorMessage(error));
+      return data;
+    },
+    retry: false,
+  });
+  const submit = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST('/api/feedback/ratings/', { body: { issue: issueId, score, comment } });
+      if (!data) throw new Error(errorMessage(error));
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['feedback-rating', issueId] }),
+  });
+  if (!eligible || (!bankUser && !isStaff(me))) return null;
+  return <section className="card stack" aria-label="Customer satisfaction">
+    <h3>How did we do?</h3>
+    {rating.isPending && <p className="muted">Loading rating…</p>}
+    {rating.data ? <div>
+      <p aria-label={`Rating ${rating.data.score} out of 5`}>{'★'.repeat(rating.data.score)}{'☆'.repeat(5 - rating.data.score)} ({rating.data.score}/5)</p>
+      {rating.data.comment && <p className="prewrap">{rating.data.comment}</p>}
+    </div> : bankUser && !rating.isPending && <>
+      <div role="radiogroup" aria-label="Satisfaction score" className="actions">
+        {[1, 2, 3, 4, 5].map(value => <button key={value} type="button" role="radio" aria-checked={score === value} aria-label={`${value} star${value === 1 ? '' : 's'}`} className="btn small" onClick={() => setScore(value)} onKeyDown={event => {
+          if (event.key === 'ArrowRight' || event.key === 'ArrowUp') { event.preventDefault(); setScore(Math.min(5, value + 1)); }
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') { event.preventDefault(); setScore(Math.max(1, value - 1)); }
+        }}>{value <= score ? '★' : '☆'}</button>)}
+      </div>
+      <label>Comment (optional)<textarea rows={3} maxLength={1000} value={comment} onChange={event => setComment(event.target.value)} /></label>
+      <button className="btn primary" disabled={score === 0 || submit.isPending} onClick={() => submit.mutate()}>Submit rating</button>
+      {rating.isError && <p className="muted small">No rating submitted yet.</p>}
+    </>}
+    {submit.isError && <p className="alert error" role="alert">{submit.error.message}</p>}
+  </section>;
 }
 
 function OriginalTextButton({ id }: { id: number }) {

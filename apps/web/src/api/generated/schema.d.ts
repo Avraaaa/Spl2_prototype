@@ -456,6 +456,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/feedback/ratings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["feedback_ratings_retrieve"];
+        put?: never;
+        post: operations["feedback_ratings_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["feedback_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health/": {
         parameters: {
             query?: never;
@@ -1973,6 +2005,30 @@ export interface components {
             name: string;
             color?: string;
         };
+        Rating: {
+            readonly id: number;
+            issue: number;
+            readonly issue_reference: string | null;
+            score: number;
+            comment?: string;
+            rated_by: number;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        RatingCreateRequest: {
+            issue: number;
+            score: number;
+            comment?: string;
+        };
+        RatingSummary: {
+            /** Format: double */
+            average: number | null;
+            count: number;
+            distribution: {
+                [key: string]: number;
+            };
+            recent_comments: components["schemas"]["Rating"][];
+        };
         ReasonRequest: {
             version: number;
             comment?: string;
@@ -2916,6 +2972,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DisplayColorsResponse"];
+                };
+            };
+        };
+    };
+    feedback_ratings_retrieve: {
+        parameters: {
+            query: {
+                issue: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rating"];
+                };
+            };
+        };
+    };
+    feedback_ratings_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RatingCreateRequest"];
+                "multipart/form-data": components["schemas"]["RatingCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rating"];
+                };
+            };
+        };
+    };
+    feedback_summary_retrieve: {
+        parameters: {
+            query?: {
+                organization?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingSummary"];
                 };
             };
         };

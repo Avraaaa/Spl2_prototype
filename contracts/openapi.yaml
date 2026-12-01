@@ -782,6 +782,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/DisplayColorsResponse'
           description: ''
+  /api/feedback/ratings/:
+    get:
+      operationId: feedback_ratings_retrieve
+      parameters:
+      - in: query
+        name: issue
+        schema:
+          type: integer
+        required: true
+      tags:
+      - feedback
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rating'
+          description: ''
+    post:
+      operationId: feedback_ratings_create
+      tags:
+      - feedback
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RatingCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RatingCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RatingCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rating'
+          description: ''
+  /api/feedback/summary/:
+    get:
+      operationId: feedback_summary_retrieve
+      parameters:
+      - in: query
+        name: organization
+        schema:
+          type: integer
+      tags:
+      - feedback
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RatingSummary'
+          description: ''
   /api/health/:
     get:
       operationId: health_retrieve
@@ -4315,6 +4379,76 @@ components:
           pattern: ^#[0-9A-Fa-f]{6}$
       required:
       - name
+    Rating:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        issue:
+          type: integer
+        issue_reference:
+          type: string
+          readOnly: true
+          nullable: true
+        score:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        comment:
+          type: string
+          maxLength: 1000
+        rated_by:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - issue
+      - issue_reference
+      - rated_by
+      - score
+    RatingCreateRequest:
+      type: object
+      properties:
+        issue:
+          type: integer
+          minimum: 1
+        score:
+          type: integer
+          maximum: 5
+          minimum: 1
+        comment:
+          type: string
+          maxLength: 1000
+      required:
+      - issue
+      - score
+    RatingSummary:
+      type: object
+      properties:
+        average:
+          type: number
+          format: double
+          nullable: true
+        count:
+          type: integer
+        distribution:
+          type: object
+          additionalProperties:
+            type: integer
+        recent_comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rating'
+      required:
+      - average
+      - count
+      - distribution
+      - recent_comments
     ReasonRequest:
       type: object
       properties:

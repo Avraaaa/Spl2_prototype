@@ -42,6 +42,15 @@ export function AnalyticsPage({ me }: { me: PortalUser }) {
     },
     retry: false,
   });
+  const satisfaction = useQuery({
+    queryKey: ['feedback-summary', staff ? filters.bank : 'self'],
+    queryFn: async () => {
+      const { data, error } = await api.GET('/api/feedback/summary/', { params: { query: staff && filters.bank ? { organization: Number(filters.bank) } : {} } });
+      if (!data) throw new Error(errorMessage(error));
+      return data;
+    },
+    retry: false,
+  });
   const banks = useQuery({ queryKey: ['report', 'banks'], queryFn: async () => {
     const { data, error } = await api.GET('/api/reports/banks/');
     if (!data) throw new Error(errorMessage(error));
@@ -111,6 +120,13 @@ export function AnalyticsPage({ me }: { me: PortalUser }) {
         {distributions.map(([title, values]) => <div className="analytics-card" key={title}><h2>By {title}</h2><table><tbody>{Object.entries(values).map(([label, value], index) => <tr key={label}><th><i className="analytics-swatch" style={{ backgroundColor: distributionColor(title, label, index) }} />{label.replaceAll('_', ' ')}</th><td>{number(value).toLocaleString()}</td></tr>)}</tbody></table></div>)}
         <div className="analytics-card"><h2>Aging work in progress</h2>{aging.length ? <table><thead><tr><th>Request</th><th>Status</th><th>Days</th><th>Age flag</th></tr></thead><tbody>{aging.map((row) => <tr key={String(row.id)}><th>{String(row.id)}</th><td>{String(row.status).replaceAll('_', ' ')}</td><td>{number(row.days)}</td><td>{row.above_85th_percentile ? 'Above 85th percentile' : '—'}</td></tr>)}</tbody></table> : <p className="muted">No open work in this period.</p>}</div>
         <div className="analytics-card"><h2>Service levels</h2><p>First response: {number(record(data.sla).response_met)} met · {number(record(data.sla).response_breached)} breached</p><p>Delivery: {number(record(data.sla).delivery_on_time)} on time · {number(record(data.sla).delivery_late)} late</p><p>Verification failed: {number(record(data.verification_failed_rate).failed)}</p></div>
+        <div className="analytics-card" aria-label="Customer satisfaction"><h2>Customer satisfaction</h2>
+          {satisfaction.isError && <p className="alert error" role="alert">{satisfaction.error.message}</p>}
+          {satisfaction.data && <><p>Average: {satisfaction.data.average ?? '—'} / 5 · {satisfaction.data.count} ratings</p>
+            <div aria-label="Rating distribution">{Object.entries(satisfaction.data.distribution).map(([score, count]) => <div key={score} style={{ display: 'grid', gridTemplateColumns: '2rem 1fr 2rem', gap: '.5rem', alignItems: 'center' }}><span>{score} ★</span><svg aria-hidden="true" viewBox="0 0 100 8" width="100%" height="12"><rect width="100" height="8" rx="4" fill="#e2e8f0" /><rect width={satisfaction.data?.count ? Math.round(count / satisfaction.data.count * 100) : 0} height="8" rx="4" fill="#f59e0b" /></svg><span>{count}</span></div>)}</div>
+            <h3>Recent comments</h3>{satisfaction.data.recent_comments.length ? satisfaction.data.recent_comments.map(item => <p className="prewrap" key={item.id}><strong>{item.issue_reference ?? `Request ${item.issue}`}:</strong> {item.comment}</p>) : <p className="muted">No comments yet.</p>}
+          </>}
+        </div>
         {staff && <div className="analytics-card"><h2>Workload by assignee</h2><Breakdown values={record(data.workload)} /><h2>Suggestion feedback</h2><Breakdown values={record(data.suggestion_acceptance)} /></div>}
       </div>
     </>}

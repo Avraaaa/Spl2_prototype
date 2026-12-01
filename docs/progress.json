@@ -42,7 +42,8 @@
     "P8-T5",
     "P8-T4",
     "P9-T3",
-    "P9-T2"
+    "P9-T2",
+    "P10-T1"
   ],
   "last_updated": "2026-12-01",
   "note": "Native Windows execution (no Docker/Codex available): tasks implemented directly with the same tests-first protocol; gates below are the native equivalents of docs/tasks.json gates.",
@@ -838,6 +839,29 @@
         "[follow-up] Test gaps: the two-organization test passes a queryset already filtered to one organization, so it does not exercise the API's scoping. There is no test that Django masks sensitive values before calling _ml_rerank, or for an invalid SEARCH_RERANK_BETA through candidate_suggestions."
       ],
       "rebased_onto": "8c93b31f7ccee1acdafdc9b263eb5c41c0cbeb03"
+    },
+    "P10-T1": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 1,
+      "base": "656e89618107281337ff733a37c12aea22c4f1d6",
+      "follow_ups": [
+        "[follow-up] services/api/domains/issues/management/commands/seed_synthetic.py (_reset, about line 515) does not delete SatisfactionRating rows before deleting synthetic issues. SatisfactionRating.issue is PROTECT, so once any synthetic VERIFIED/CLOSED request is rated, the reset should fail with ProtectedError and roll back. This was found by reading the code and not run. It affects only the dev/demo command and loses no data. This is the delete-path pitfall in learning.md, and the file is outside the task allow-list.",
+        "[follow-up] apps/web/src/features/issues/IssueDetailPage.tsx: the star radio group's arrow keys change the selected score but do not move focus. Repeated arrow presses from the same button therefore stick at one value. There is also no roving tabindex. Tab plus Enter/Space still works.",
+        "[follow-up] IssueDetailPage.tsx: SatisfactionCard is not keyed by row.id (DuplicateReview is). An unsent score, comment or submit error can carry over to another request when navigating between cached requests, so a rating could be submitted with a stale draft. Add key={row.id}.",
+        "[follow-up] IssueDetailPage.tsx: any error from the rating GET, including 500 or a network failure, is shown to bank users as 'No rating submitted yet'. DataSoft staff viewing an unrated request see only the 'How did we do?' heading with no empty-state text.",
+        "[follow-up] AnalyticsPage.tsx: the satisfaction panel ignores the date, product and type filters (only the bank filter applies) and does not say it is all-time. The panel also renders only when the main analytics query has data. The distribution bars use hardcoded colours, and the long single-line JSX is hard to read.",
+        "[follow-up] services/api/tests/test_p10_t1_feedback.py gaps: no test for score 0, for the summary organization filter, for a bank user passing another bank's organization to /summary/ (the code ignores it correctly), for Issue Verifier submission, for Support Agent read access, or for recent_comments content and tenant scoping. The summary test also does not assert that its two POSTs succeeded, although the counts imply it.",
+        "[follow-up] services/api/domains/feedback/services.py: PermissionDenied is already imported at module level but is re-imported inside create_rating twice. Remove the redundant local imports."
+      ]
     }
   },
   "latest_review": "PASS"
