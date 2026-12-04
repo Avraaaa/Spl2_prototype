@@ -196,6 +196,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attachments/redaction-preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Stateless preview: returns box geometry only, never text, stores nothing. */
+        post: operations["attachments_redaction_preview_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/audit/anchor/": {
         parameters: {
             query?: never;
@@ -1375,6 +1392,8 @@ export interface components {
             /** Format: date-time */
             readonly purged_at: string | null;
             readonly sha256: string;
+            readonly auto_redacted_count: number;
+            readonly ocr_status: string;
         };
         AttachmentUploadRequest: {
             /** Format: binary */
@@ -1982,6 +2001,25 @@ export interface components {
             comment?: string;
             reason: string;
         };
+        RedactionBox: {
+            left: number;
+            top: number;
+            width: number;
+            height: number;
+            category: string;
+        };
+        RedactionPreview: {
+            hidden_count: number;
+            ocr_status: string;
+            width: number | null;
+            height: number | null;
+            boxes: components["schemas"]["RedactionBox"][];
+            notice: string;
+        };
+        RedactionPreviewRequestRequest: {
+            /** Format: binary */
+            file: string;
+        };
         ReportBank: {
             id: number;
             name: string;
@@ -2497,6 +2535,30 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    attachments_redaction_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["RedactionPreviewRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RedactionPreviewRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedactionPreview"];
                 };
             };
         };

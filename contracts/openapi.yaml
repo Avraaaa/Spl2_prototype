@@ -367,6 +367,31 @@ paths:
                 type: string
                 format: binary
           description: ''
+  /api/attachments/redaction-preview/:
+    post:
+      operationId: attachments_redaction_preview_create
+      description: 'Stateless preview: returns box geometry only, never text, stores
+        nothing.'
+      tags:
+      - attachments
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RedactionPreviewRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RedactionPreviewRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedactionPreview'
+          description: ''
   /api/audit/anchor/:
     post:
       operationId: audit_anchor_create
@@ -2645,12 +2670,20 @@ components:
         sha256:
           type: string
           readOnly: true
+        auto_redacted_count:
+          type: integer
+          readOnly: true
+        ocr_status:
+          type: string
+          readOnly: true
       required:
+      - auto_redacted_count
       - comment
       - content_type
       - created_at
       - id
       - issue
+      - ocr_status
       - original_name
       - purged_at
       - quarantine_status
@@ -4344,6 +4377,59 @@ components:
       required:
       - reason
       - version
+    RedactionBox:
+      type: object
+      properties:
+        left:
+          type: integer
+        top:
+          type: integer
+        width:
+          type: integer
+        height:
+          type: integer
+        category:
+          type: string
+      required:
+      - category
+      - height
+      - left
+      - top
+      - width
+    RedactionPreview:
+      type: object
+      properties:
+        hidden_count:
+          type: integer
+        ocr_status:
+          type: string
+        width:
+          type: integer
+          nullable: true
+        height:
+          type: integer
+          nullable: true
+        boxes:
+          type: array
+          items:
+            $ref: '#/components/schemas/RedactionBox'
+        notice:
+          type: string
+      required:
+      - boxes
+      - height
+      - hidden_count
+      - notice
+      - ocr_status
+      - width
+    RedactionPreviewRequestRequest:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+      required:
+      - file
     ReportBank:
       type: object
       properties:

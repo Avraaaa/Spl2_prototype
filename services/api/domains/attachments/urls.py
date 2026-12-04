@@ -1,8 +1,17 @@
 from django.urls import path
 
-from .api import AttachmentDownloadView, IssueAttachmentListView
+from .api import (
+    AttachmentDownloadView,
+    AttachmentRedactionPreviewView,
+    IssueAttachmentListView,
+)
 
 urlpatterns = [
+    path(
+        "attachments/redaction-preview/",
+        AttachmentRedactionPreviewView.as_view(),
+        name="attachment-redaction-preview",
+    ),
     path(
         "issues/<int:id>/attachments/", IssueAttachmentListView.as_view(), name="issue-attachments"
     ),

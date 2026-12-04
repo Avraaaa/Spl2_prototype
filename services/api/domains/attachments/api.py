@@ -20,6 +20,9 @@ from domains.tenants.models import OrganizationKind
 from domains.tenants.selectors import get_authorized_object_or_404, portal_organization
 
 from .models import Attachment
+from .redaction import sanitize_image
+
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif"}
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
 MIME_TYPES = {
@@ -107,6 +110,8 @@ class AttachmentSerializer(serializers.ModelSerializer):
             "created_at",
             "purged_at",
             "sha256",
+            "auto_redacted_count",
+            "ocr_status",
         )
         read_only_fields = fields
 
@@ -156,6 +161,19 @@ class IssueAttachmentListView(APIView):
                 allow_datasoft=True,
             )
         quarantine_status = scan_attachment(contents)
+        auto_redacted_count = 0
+        ocr_status = "NOT_APPLICABLE"
+        suffix = Path(upload.name).suffix.lower()
+        if suffix in IMAGE_SUFFIXES and quarantine_status == "CLEAN":
+            try:
+                sanitized = sanitize_image(contents, suffix)
+            except ValueError as exc:
+                raise ValidationError(
+                    {"file": "Content does not match the allowed file type."}
+                ) from exc
+            contents = sanitized.data
+            auto_redacted_count = sanitized.hidden_count
+            ocr_status = sanitized.ocr_status
         masked_text = None
         if Path(upload.name).suffix.lower() in {".txt", ".csv", ".log"}:
             try:
@@ -180,6 +198,8 @@ class IssueAttachmentListView(APIView):
             sha256=hashlib.sha256(contents).hexdigest(),
             uploaded_by=request.user,
             quarantine_status=quarantine_status,
+            auto_redacted_count=auto_redacted_count,
+            ocr_status=ocr_status,
         )
         try:
             with transaction.atomic():
@@ -260,3 +280,85 @@ class AttachmentDownloadView(APIView):
         response["Cache-Control"] = "private, no-store"
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+class RedactionBoxSerializer(serializers.Serializer):
+    left = serializers.IntegerField()
+    top = serializers.IntegerField()
+    width = serializers.IntegerField()
+    height = serializers.IntegerField()
+    category = serializers.CharField()
+
+
+class RedactionPreviewSerializer(serializers.Serializer):
+    hidden_count = serializers.IntegerField()
+    ocr_status = serializers.CharField()
+    width = serializers.IntegerField(allow_null=True)
+    height = serializers.IntegerField(allow_null=True)
+    boxes = RedactionBoxSerializer(many=True)
+    notice = serializers.CharField()
+
+
+class RedactionPreviewRequestSerializer(serializers.Serializer):
+    file = serializers.FileField(allow_empty_file=True)
+
+
+def preview_notice(hidden_count: int, ocr_status: str) -> str:
+    if ocr_status == "UNAVAILABLE":
+        return "Automatic check unavailable — cover anything sensitive yourself before sending."
+    if hidden_count > 0:
+        return f"We hid {hidden_count} items — check before sending."
+    if ocr_status == "DONE":
+        return "We found nothing to hide automatically — check before sending."
+    return "Check this file yourself before sending."
+
+
+class AttachmentRedactionPreviewView(APIView):
+    """Stateless preview: returns box geometry only, never text, stores nothing."""
+
+    parser_classes = [MultiPartParser, FormParser]
+
+    @extend_schema(
+        operation_id="attachments_redaction_preview_create",
+        request=RedactionPreviewRequestSerializer,
+        responses={200: RedactionPreviewSerializer},
+        tags=["attachments"],
+    )
+    def post(self, request):
+        data = RedactionPreviewRequestSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        upload = data.validated_data["file"]
+        checked_file(upload)
+        suffix = Path(upload.name).suffix.lower()
+        payload = {
+            "hidden_count": 0,
+            "ocr_status": "NOT_APPLICABLE",
+            "width": None,
+            "height": None,
+            "boxes": [],
+        }
+        if suffix in IMAGE_SUFFIXES:
+            try:
+                result = sanitize_image(upload.read(), suffix)
+            except ValueError as exc:
+                raise ValidationError(
+                    {"file": "Content does not match the allowed file type."}
+                ) from exc
+            payload.update(
+                hidden_count=result.hidden_count,
+                ocr_status=result.ocr_status,
+                width=result.width,
+                height=result.height,
+                boxes=[
+                    {
+                        "left": b.left,
+                        "top": b.top,
+                        "width": b.width,
+                        "height": b.height,
+                        "category": b.category,
+                    }
+                    for b in result.boxes
+                ],
+            )
+        payload["notice"] = preview_notice(payload["hidden_count"], payload["ocr_status"])
+        return Response(payload)
