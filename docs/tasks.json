@@ -1361,15 +1361,268 @@
       ]
     },
     {
+      "id": "P9-T2",
+      "phase": 9,
+      "title": "Cross-encoder reranking of duplicate candidates to cut look-alike false positives",
+      "req": [
+        "E-01",
+        "E-03",
+        "E-04",
+        "E-10"
+      ],
+      "depends_on": [
+        "P9-T1"
+      ],
+      "allow": [
+        "services/ml/app/",
+        "services/ml/tests/",
+        "services/api/domains/search/services.py",
+        "services/api/domains/search/fusion.py",
+        "services/api/domains/search/management/commands/compare_features.py",
+        "services/api/tests/"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "Evidence (improvement.md, 790 requests): dense e5-small hit@5 0.917 but hard-negative FP@5 31.3%. A bi-encoder cannot compare query and candidate jointly; a cross-encoder reranker on the top candidates is the standard fix. Model (already downloaded locally, no runtime downloads): models/mmarco-mMiniLMv2-L12-H384-v1 (multilingual, CPU-friendly).",
+        "ML service: new app/reranker.py loading sentence_transformers.CrossEncoder from ML_RERANKER_PATH (default <ML_MODELS_DIR>/mmarco-mMiniLMv2-L12-H384-v1), local_files_only, only when ML_MODEL_ENABLED=1 and ML_RERANKER_ENABLED=1; same load-once lock and 30s failure-cache pattern as app/embedding.py. New endpoint POST /internal/rerank (service_auth) {query, candidates (1..30)} -> {scores} where scores = sigmoid of cross-encoder logits in [0,1]; query and candidates pass mask_text first; 503 when unavailable.",
+        "Django candidate_suggestions: after fusion, take the top SEARCH_RERANK_TOP_K (default 20) fused candidates, call /internal/rerank with masked query text and masked candidate title+description (only tenant-scoped candidates are ever sent), and final score = beta*rerank + (1-beta)*fused with SEARCH_RERANK_BETA (default 0.7, clamped [0,1]); reorder by final score, keep output shape, tenant scoping and the 5-result cap. SEARCH_MIN_RELEVANCE applies to the final score. If ML_SERVICE_URL/token missing, rerank disabled, timeout (2.5s) or any error: behave exactly as today (fused order). Put pure helpers (combine, clamp) in fusion.py.",
+        "compare_features: new flag --rerank (optionally --rerank-betas \"0.3,0.5,0.7,1.0\") that reranks each method's top-20 via the local CrossEncoder directly (no HTTP) and reports hit@5, mrr@5, ndcg@5 and FP@5 for dense+rerank and hybrid+rerank on tune and holdout halves (same sha256 split as P9-T1), batching pairs for CPU speed; default run unchanged.",
+        "NEW tests only: ML endpoint auth (403 without token), masking applied before rerank, 503 when disabled, input bounds; Django: rerank reorders results with a mocked rerank client, fallback to fused order on error/timeout/disabled, only same-tenant candidates are sent (two organizations), beta clamp, min-relevance on final score. Tests must not need model weights. Do not edit existing tests."
+      ]
+    },
+    {
+      "id": "P9-T3",
+      "phase": 9,
+      "title": "Duplicate candidate quick-view: clickable reference opens a request preview dialog",
+      "req": [
+        "E-01",
+        "E-03",
+        "E-10"
+      ],
+      "depends_on": [
+        "P9-T1"
+      ],
+      "allow": [
+        "apps/web/src/features/issues/",
+        "apps/web/src/styles/",
+        "apps/web/src/index.css",
+        "apps/web/src/app/"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "Pattern from Zendesk Related Tickets / Jira Similar Issues: users review a suggested duplicate in place without leaving the current page. Frontend only; reuse the existing tenant-scoped GET /api/issues/{id}/ (server already 403/404s other banks) via the generated openapi-fetch client and TanStack Query. No backend or contract change.",
+        "In IssueDetailPage DuplicateReview and in IssueDraftPage suggestion-panel rows, the reference and title (e.g. SR-3359 · title) become a button styled as a link. Clicking opens a new reusable component apps/web/src/features/issues/IssuePreviewDialog.tsx: an accessible modal (native <dialog> or role=dialog aria-modal with a labelled heading) showing reference, title, status badge, product/module, bank, created date, reporter, full description and the last few comments if the detail payload provides them; loading and error states (\"You cannot view this request\" on 403/404).",
+        "The dialog closes via an X button (aria-label Close), Escape and backdrop click, returns focus to the triggering button and traps focus while open. Footer: \"Open full request\" link to /issues/{id} (on the draft page open in a new tab so the draft is not lost) and, on the detail page, the existing confirm/reject duplicate actions remain available beside it. Width max 760px, full-screen at <=480px, respects existing light/dark tokens.",
+        "Unit tests (vitest + testing-library, new test file): clicking the reference opens the dialog with fetched details; X, Escape and backdrop close it and focus returns; error state on 404; Open full request has the right href; draft page link has target=_blank rel=noopener. Do not edit existing tests."
+      ]
+    },
+    {
       "id": "P10-T1",
       "phase": 10,
+      "title": "Satisfaction rating after the bank verifies a fix",
+      "req": [
+        "E-16",
+        "N-25"
+      ],
+      "depends_on": [
+        "P9-T3"
+      ],
+      "allow": [
+        "services/api/config/settings.py",
+        "services/api/config/urls.py",
+        "services/api/tests/",
+        "apps/web/src/app/App.tsx",
+        "apps/web/src/app/Shell.tsx",
+        "apps/web/src/features/auth/nav.ts",
+        "services/api/domains/feedback/",
+        "apps/web/src/features/feedback/",
+        "apps/web/src/features/issues/IssueDetailPage.tsx",
+        "apps/web/src/features/analytics/"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "New Django app domains.feedback: model SatisfactionRating(organization FK, issue OneToOne, rated_by FK user, score 1..5 with a DB check constraint, comment text max 1000 masked with the existing sensitive-text masking before save, created_at). Migration in the new app only.",
+        "API: POST /api/feedback/ratings/ {issue, score, comment} allowed only for bank users of the issue's organization and only when the issue status is VERIFIED or CLOSED (otherwise 400), once per issue (409 on a second attempt). GET /api/feedback/ratings/?issue= returns the rating, tenant scoped (other banks 404). GET /api/feedback/summary/ (DataSoft staff/admin: all banks with optional organization filter; bank users: own bank only) returns average, count, distribution 1-5 and the 10 most recent comments with issue reference.",
+        "The rating is separate from formal verification: it never changes issue status or workflow.",
+        "UI: on IssueDetailPage when status is VERIFIED/CLOSED and the viewer is a bank user of that bank, show a card 'How did we do?' with 5 accessible star buttons (radio-group semantics, keyboard operable), optional comment and submit; afterwards show the submitted rating read-only. DataSoft staff see the rating read-only. Add a 'Customer satisfaction' panel to the analytics dashboard using the summary endpoint (average, count, inline-SVG distribution bars like existing charts, recent comments).",
+        "Shared-file rule: other tasks run in parallel, so in config/settings.py, config/urls.py, App.tsx, Shell.tsx and nav.ts ADD lines only (append at the end of the relevant list), never reorder or reformat. Tests: NEW test files only, two organizations plus an unauthorized user; never edit existing tests. Server-side tenant scoping and default deny; RBAC by existing roles (DATASOFT_ADMIN, DataSoft staff, bank Issue Officer / bank user). Append audit records for significant writes in the same transaction where similar existing actions do. Usable at 360px width; reuse existing CSS tokens and components."
+      ]
+    },
+    {
+      "id": "P10-T2",
+      "phase": 10,
+      "title": "Announcements and product status banners for banks",
+      "req": [
+        "N-25",
+        "E-08"
+      ],
+      "depends_on": [
+        "P9-T3"
+      ],
+      "allow": [
+        "services/api/config/settings.py",
+        "services/api/config/urls.py",
+        "services/api/tests/",
+        "apps/web/src/app/App.tsx",
+        "apps/web/src/app/Shell.tsx",
+        "apps/web/src/features/auth/nav.ts",
+        "services/api/domains/announcements/",
+        "apps/web/src/features/announcements/",
+        "apps/web/src/features/dashboard/",
+        "apps/web/src/features/issues/IssueDraftPage.tsx"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "New Django app domains.announcements: model Announcement(title, body max 4000, severity INFO|MAINTENANCE|KNOWN_ISSUE|OUTAGE|RESOLVED, product FK nullable, organizations M2M where empty means all banks, starts_at, ends_at nullable, created_by, created_at, updated_at, is_active).",
+        "API: DATASOFT_ADMIN and DataSoft staff CRUD at /api/announcements/ (list includes inactive/expired, with filters). GET /api/announcements/active/ for any authenticated user returns only active, in-window announcements targeted at the viewer's organization or at all banks; bank users never see another bank's targeted announcement (test with two banks). Optional ?product= filter. Bank users get 403 on CRUD.",
+        "UI: dismissible banner strip at the top of the shell for active announcements (colour by severity; dismissal remembered per announcement id in localStorage wrapped in try/catch). On IssueDraftPage, when the selected product has an active KNOWN_ISSUE or OUTAGE announcement, show it above the form: 'Known issue: ... - you may not need to raise a new request'. Admin page /admin/announcements (nav entry for DataSoft staff/admin) with list, create/edit form (targets all banks or chosen banks, product, severity, window) and deactivate.",
+        "Shared-file rule: other tasks run in parallel, so in config/settings.py, config/urls.py, App.tsx, Shell.tsx and nav.ts ADD lines only (append at the end of the relevant list), never reorder or reformat. Tests: NEW test files only, two organizations plus an unauthorized user; never edit existing tests. Server-side tenant scoping and default deny; RBAC by existing roles (DATASOFT_ADMIN, DataSoft staff, bank Issue Officer / bank user). Append audit records for significant writes in the same transaction where similar existing actions do. Usable at 360px width; reuse existing CSS tokens and components."
+      ]
+    },
+    {
+      "id": "P10-T3",
+      "phase": 10,
+      "title": "Saved reply templates (macros) for DataSoft staff",
+      "req": [
+        "N-14",
+        "N-21"
+      ],
+      "depends_on": [
+        "P9-T3"
+      ],
+      "allow": [
+        "services/api/config/settings.py",
+        "services/api/config/urls.py",
+        "services/api/tests/",
+        "apps/web/src/app/App.tsx",
+        "apps/web/src/app/Shell.tsx",
+        "apps/web/src/features/auth/nav.ts",
+        "services/api/domains/macros/",
+        "apps/web/src/features/macros/",
+        "apps/web/src/features/issues/"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "New Django app domains.macros: model ReplyTemplate(name, body max 4000, category free text, is_shared bool, owner FK user nullable, created_at, updated_at). DataSoft staff and admin only; bank users get 403 on every endpoint. Shared templates are visible to all DataSoft staff; private ones only to the owner. A data migration seeds 4 shared templates: need more information, steps to reproduce, ready-for-verification reminder, fix delivered.",
+        "POST /api/macros/templates/{id}/render/ {issue} renders placeholders server-side: {{reference}}, {{title}}, {{bank}}, {{product}}, {{requester_name}}, {{status}}, using only an issue the staff member may access (404 otherwise); unknown placeholders are left as is.",
+        "UI: in the issue comment composer, for DataSoft staff only, an 'Insert template' searchable menu that fills the composer with the rendered text, editable before posting (never auto-posts). Inserting does not change the existing internal vs client-visible toggle. Management page /templates for staff: list, create, edit, delete own, share toggle.",
+        "Shared-file rule: other tasks run in parallel, so in config/settings.py, config/urls.py, App.tsx, Shell.tsx and nav.ts ADD lines only (append at the end of the relevant list), never reorder or reformat. Tests: NEW test files only, two organizations plus an unauthorized user; never edit existing tests. Server-side tenant scoping and default deny; RBAC by existing roles (DATASOFT_ADMIN, DataSoft staff, bank Issue Officer / bank user). Append audit records for significant writes in the same transaction where similar existing actions do. Usable at 360px width; reuse existing CSS tokens and components."
+      ]
+    },
+    {
+      "id": "P10-T4",
+      "phase": 10,
+      "title": "Per-bank SLA targets with response/resolution countdowns and at-risk/breached alerts",
+      "req": [
+        "N-25",
+        "E-16"
+      ],
+      "depends_on": [
+        "P9-T3"
+      ],
+      "allow": [
+        "services/api/config/settings.py",
+        "services/api/config/urls.py",
+        "services/api/tests/",
+        "apps/web/src/app/App.tsx",
+        "apps/web/src/app/Shell.tsx",
+        "apps/web/src/features/auth/nav.ts",
+        "services/api/domains/sla/",
+        "apps/web/src/features/sla/",
+        "apps/web/src/features/issues/",
+        "apps/web/src/features/board/",
+        "apps/web/src/features/dashboard/"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "New Django app domains.sla: SlaPolicy(organization FK nullable meaning default for all banks, priority from existing Priority choices, first_response_hours, resolution_hours, at_risk_percent default 75, is_active); unique (organization, priority); bank-specific policy overrides the default. Data migration seeds defaults per priority. Admin CRUD at /api/sla/policies/ (DATASOFT_ADMIN only).",
+        "Pure module domains/sla/clock.py, unit tested with fixed times: start = submission time; first response = earliest client-visible comment or status change by DataSoft staff after submission (read from existing models/events, do NOT add fields to Issue); resolution = first transition to the delivered/awaiting-verification state, or VERIFIED/CLOSED if earlier. The clock pauses while the issue waits on the bank (the existing awaiting-bank-information and awaiting-verification statuses, whichever exist), computed from status history. States ON_TRACK, AT_RISK (elapsed >= at_risk_percent), BREACHED, MET, NOT_APPLICABLE (drafts). Calendar hours, documented.",
+        "GET /api/sla/issues/?ids=1,2,3 (max 100, tenant scoped, same access as the issues) and GET /api/sla/summary/ (staff: all banks with organization filter; bank users: own bank) with counts per state and breach rate per priority. Management command sla_scan sends at-risk/breached notifications through the existing notifications domain, idempotent once per issue+target (tested).",
+        "UI: SLA chip with countdown ('Response due in 3h 12m' / 'Resolution breached 2h ago', coloured by state) on IssueDetailPage and on issue list rows and board cards using the batch endpoint. Dashboard tile with on-track/at-risk/breached counts. Admin page /admin/sla to edit policies.",
+        "Shared-file rule: other tasks run in parallel, so in config/settings.py, config/urls.py, App.tsx, Shell.tsx and nav.ts ADD lines only (append at the end of the relevant list), never reorder or reformat. Tests: NEW test files only, two organizations plus an unauthorized user; never edit existing tests. Server-side tenant scoping and default deny; RBAC by existing roles (DATASOFT_ADMIN, DataSoft staff, bank Issue Officer / bank user). Append audit records for significant writes in the same transaction where similar existing actions do. Usable at 360px width; reuse existing CSS tokens and components."
+      ]
+    },
+    {
+      "id": "P10-T5",
+      "phase": 10,
+      "title": "Request-type specific form fields (bug vs change request)",
+      "req": [
+        "N-07",
+        "E-08"
+      ],
+      "depends_on": [
+        "P9-T3"
+      ],
+      "allow": [
+        "services/api/config/settings.py",
+        "services/api/config/urls.py",
+        "services/api/tests/",
+        "apps/web/src/app/App.tsx",
+        "apps/web/src/app/Shell.tsx",
+        "apps/web/src/features/auth/nav.ts",
+        "services/api/domains/issues/",
+        "apps/web/src/features/issues/"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "Additive only: new model IssueTypeField in domains.issues (request_type from existing RequestType choices, key slug, label, help_text, field_type TEXT|TEXTAREA|SELECT|DATE|NUMBER, options JSON list for SELECT, required bool, order, is_active) and Issue.extra_fields JSONField(default=dict). New migrations in domains.issues. A data migration seeds sensible fields per existing request type, e.g. bug/incident: steps_to_reproduce (textarea, required), expected_result, actual_result, environment (select Production/UAT/Test), first_seen (date); change request: business_justification (textarea, required), desired_date (date), impact (select Low/Medium/High).",
+        "Server-side validation in the issue serializer: on submit (not on draft save) required active fields for the request type must be present; unknown keys rejected; SELECT values must be in options; text values masked with the existing sensitive-text masking. GET /api/issues/type-fields/?request_type= for any authenticated user; DATASOFT_ADMIN-only create/update/deactivate.",
+        "UI: IssueDraftPage renders the dynamic fields for the selected request type below the description (labels, help text, required markers, accessible inputs, client-side required check mirroring server errors). IssueDetailPage shows filled extra fields as a definition list. Admin page /admin/request-fields to manage fields. Existing issues with empty extra_fields keep working and all existing tests still pass.",
+        "Shared-file rule: other tasks run in parallel, so in config/settings.py, config/urls.py, App.tsx, Shell.tsx and nav.ts ADD lines only (append at the end of the relevant list), never reorder or reformat. Tests: NEW test files only, two organizations plus an unauthorized user; never edit existing tests. Server-side tenant scoping and default deny; RBAC by existing roles (DATASOFT_ADMIN, DataSoft staff, bank Issue Officer / bank user). Append audit records for significant writes in the same transaction where similar existing actions do. Usable at 360px width; reuse existing CSS tokens and components."
+      ]
+    },
+    {
+      "id": "P11-T1",
+      "phase": 11,
       "title": "Automatic attachment deletion after a configurable retention period, keeping name and hash in the audit log",
       "req": [
         "EX-05",
         "N-06"
       ],
       "depends_on": [
-        "P9-T1"
+        "P10-T5"
       ],
       "allow": [
         "services/api/domains/attachments/",
@@ -1396,19 +1649,20 @@
         "Command purge_expired_attachments [--dry-run] deletes files of attachments whose request is CLOSED and closed_at is older than the retention period; reopened requests are skipped; idempotent.",
         "Each purge appends an ATTACHMENT_PURGED audit record (original name, sha256, size, issue, closed_at, retention days) in the same transaction as purged_at; the stored file is removed only after commit.",
         "Download of a purged attachment returns 410; listings show it as deleted after retention.",
-        "Tests: two banks, 89 vs 91 days, reopened request, dry run, audit chain, non-admin cannot change the setting."
+        "Tests: two banks, 89 vs 91 days, reopened request, dry run, audit chain, non-admin cannot change the setting.",
+        "Numbering: built in parallel with a teammate's P10; commits for P11-T1..T9 are labelled p10-t1..p10-t9."
       ]
     },
     {
-      "id": "P10-T2",
-      "phase": 10,
+      "id": "P11-T2",
+      "phase": 11,
       "title": "Paste screenshots into the description and comments, with thumbnails and an inline preview",
       "req": [
         "N-08",
         "EX-10"
       ],
       "depends_on": [
-        "P10-T1"
+        "P11-T1"
       ],
       "allow": [
         "apps/web/src/features/issues/"
@@ -1427,15 +1681,15 @@
       ]
     },
     {
-      "id": "P10-T3",
-      "phase": 10,
+      "id": "P11-T3",
+      "phase": 11,
       "title": "Server-side image sanitising: EXIF removal and OCR-based automatic masking with a preview endpoint",
       "req": [
         "N-06",
         "EX-05"
       ],
       "depends_on": [
-        "P10-T2"
+        "P11-T2"
       ],
       "allow": [
         "services/api/domains/attachments/",
@@ -1464,15 +1718,15 @@
       ]
     },
     {
-      "id": "P10-T4",
-      "phase": 10,
+      "id": "P11-T4",
+      "phase": 11,
       "title": "In-browser box and blur tool with automatic boxes and a check-before-sending notice",
       "req": [
         "N-06",
         "EX-10"
       ],
       "depends_on": [
-        "P10-T3"
+        "P11-T3"
       ],
       "allow": [
         "apps/web/src/features/issues/"
@@ -1492,15 +1746,15 @@
       ]
     },
     {
-      "id": "P10-T5",
-      "phase": 10,
+      "id": "P11-T5",
+      "phase": 11,
       "title": "Masking inside PDF, DOCX and XLSX attachments, OCR for scanned pages and Office/PDF metadata removal",
       "req": [
         "N-06",
         "EX-05"
       ],
       "depends_on": [
-        "P10-T4"
+        "P11-T4"
       ],
       "allow": [
         "services/api/domains/attachments/",
@@ -1527,15 +1781,15 @@
       ]
     },
     {
-      "id": "P10-T6",
-      "phase": 10,
+      "id": "P11-T6",
+      "phase": 11,
       "title": "Discord/Slack alerts for new, escalated and SLA-breached requests through the outbox",
       "req": [
         "N-22",
         "EX-05"
       ],
       "depends_on": [
-        "P10-T5"
+        "P11-T5"
       ],
       "allow": [
         "services/api/domains/notifications/",
@@ -1564,15 +1818,15 @@
       ]
     },
     {
-      "id": "P10-T7",
-      "phase": 10,
+      "id": "P11-T7",
+      "phase": 11,
       "title": "Attachment masking follow-ups: fail closed on unreadable documents, structure-preserving Office masking, animated GIFs, OCR setup and scheduled jobs",
       "req": [
         "N-06",
         "EX-05"
       ],
       "depends_on": [
-        "P10-T6"
+        "P11-T6"
       ],
       "allow": [
         "services/api/domains/attachments/",
@@ -1599,15 +1853,15 @@
       ]
     },
     {
-      "id": "P10-T8",
-      "phase": 10,
+      "id": "P11-T8",
+      "phase": 11,
       "title": "Alert flood protection: SLA lookback window, burst summaries and HTTP 429 backoff",
       "req": [
         "N-22",
         "EX-05"
       ],
       "depends_on": [
-        "P10-T7"
+        "P11-T7"
       ],
       "allow": [
         "services/api/domains/notifications/",
@@ -1630,15 +1884,15 @@
       ]
     },
     {
-      "id": "P10-T9",
-      "phase": 10,
+      "id": "P11-T9",
+      "phase": 11,
       "title": "Bangla screenshot OCR masking regression with a browser-rendered synthetic fixture",
       "req": [
         "N-06",
         "E-05"
       ],
       "depends_on": [
-        "P10-T8"
+        "P11-T8"
       ],
       "allow": [
         "services/api/tests/",

@@ -40,9 +40,15 @@
     "P9-T1",
     "P8-T3",
     "P8-T5",
-    "P8-T4"
+    "P8-T4",
+    "P9-T3",
+    "P9-T2",
+    "P10-T1",
+    "P10-T3",
+    "P10-T4",
+    "P10-T2"
   ],
-  "last_updated": "2026-11-29",
+  "last_updated": "2026-12-01",
   "note": "Native Windows execution (no Docker/Codex available): tasks implemented directly with the same tests-first protocol; gates below are the native equivalents of docs/tasks.json gates.",
   "evidence": {
     "P0-T1": {
@@ -785,6 +791,153 @@
         "[follow-up] Stage names are stored verbatim and copied into audit payloads. Apply the repository's sensitive-text masking before persisting either copy.",
         "[follow-up] The review used the supplied diff, status output, requirements, implementation excerpt, security invariants, and five reported exit-zero gates. Local process startup failed, so I could not read learning.md, independently verify the working tree, or rerun the gates."
       ]
+    },
+    "P9-T3": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 2,
+      "base": "825cff843f52513147c16d2ff614634b258cd991",
+      "follow_ups": [
+        "[follow-up] Acceptance test coverage is largely missing. The new tests cover only the href and target/rel helpers, the 403/404 message mapping and the Escape key check. Nothing tests that clicking the reference opens the dialog with fetched details, that X, Escape or backdrop close it, that focus returns, or that the error state renders. @testing-library and jsdom are not installed (learning.md section 5) and package.json is outside the task allow list. Per learning.md section 8, click through the dialog in a real browser as DataSoft staff on the detail page and as an Issue Officer on the draft page.",
+        "[follow-up] 'The last few comments' are not shown. IssueSerializer appears to expose events but no comments field, so the acceptance condition 'if the detail payload provides them' does not apply as far as the inspected serializer shows. Confirm this is the intended outcome.",
+        "[follow-up] IssueDetailPage.tsx DuplicateReview: review.error is shared across rows. A failed Confirm or Dismiss on one candidate still appears inside the preview dialog opened later for another candidate. Call review.reset() when opening or closing the preview.",
+        "[follow-up] IssueDetailPage.tsx DuplicateReview: after a successful decision, the dialog closes through setPreviewIssueId(null) rather than the dialog's close(), so focus is not restored and falls to the document body.",
+        "[follow-up] IssuePreviewDialog.tsx PreviewDetails: the module name is looked up from /api/products/, which lists only active products. A request on a deactivated product shows '—' for the module, and so does the dialog while products are still loading.",
+        "[follow-up] IssuePreviewDialog.tsx usePreviewIssue: if a background refetch fails (for example, access is lost), TanStack Query keeps the cached data, so the old details render alongside the error. Render the details only when !issue.isError.",
+        "[follow-up] IssuePreviewDialog.tsx: page scrolling and background content are not locked or marked inert while the modal is open. A drag that starts inside the dialog and ends on the backdrop may also close it.",
+        "[follow-up] previewRequestHref and previewLinkTarget are exported from a component file alongside the component. Move them to previewDialog.logic.ts to match the existing pure-logic pattern."
+      ]
+    },
+    "P9-T2": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 2,
+      "base": "3bf6e59109df9e815997d38b63b2fdce7c35fb95",
+      "follow_ups": [
+        "No blocking defects found in static review. Rerank candidates come only from the caller's already-scoped queryset. Query and candidate text are masked in Django and again in ML. /internal/rerank requires the service token. The blend is beta*rerank + (1-beta)*fused. The 5-result cap and output shape are unchanged, rerank errors fall back to fused order, and there are no migrations, state changes or UI changes. I did not rerun the gates (relied on the reported EXIT 0) and did not load the real model.",
+        "[follow-up] The CrossEncoder constructor arguments (activation_fn, model_kwargs={'local_files_only': True}) are only tested against fake torch and sentence_transformers modules. I could not check them against the locked sentence-transformers 6.3.0. Smoke-test once with the real checkpoint: POST /internal/rerank and compare_features --rerank. If the constructor raised, the endpoint would return 503 and Django would silently keep fused order.",
+        "[follow-up] local_files_only is passed only inside model_kwargs, not as the CrossEncoder constructor argument. The local directory path should prevent downloads, but passing local_files_only=True directly would make the no-download guarantee explicit for config and tokenizer loading too.",
+        "[follow-up] scripts/dev.mjs does not set ML_RERANKER_ENABLED=1 (it is outside this task's allow list), so reranking stays off in the normal local run unless the variable is set in the environment. It also needs the ML 'model' extra installed.",
+        "[follow-up] The 2.5s timeout may be exceeded on CPU by the first lazy model load or by 20 long candidate descriptions, which silently falls back to fused order. Check latency in the running app; consider truncating candidate text, warming the model, or logging fallbacks.",
+        "[follow-up] The orchestrator note said not to apply Sigmoid explicitly and to remove the torch import. _rerank_sweep is fixed, but reranker.py and compare_features._load_reranker still import torch and pass activation_fn=Sigmoid(), and the new tests require it. This sets the activation rather than applying it twice, so scores are not affected.",
+        "[follow-up] When SEARCH_MIN_RELEVANCE > 0 and the reranked head is filtered out, un-reranked tail candidates (positions beyond top_k) can still appear using their fused scores, which are not comparable with blended scores. The default minimum is 0.",
+        "[follow-up] compare_features --rerank reports an empty or zero result rather than SKIPPED when there is no embedder (fusion_samples is empty). It also reports SKIPPED if --embedder-path points directly at the e5 checkpoint folder, because the reranker is looked up as a subfolder of that path. A missing library is reported as 'checkpoint unavailable'.",
+        "[follow-up] compare_features hardcodes top-20 and does not follow SEARCH_RERANK_TOP_K. The command is not tested end to end with --rerank, including --rerank-betas parsing.",
+        "[follow-up] Test gaps: the two-organization test passes a queryset already filtered to one organization, so it does not exercise the API's scoping. There is no test that Django masks sensitive values before calling _ml_rerank, or for an invalid SEARCH_RERANK_BETA through candidate_suggestions."
+      ],
+      "rebased_onto": "8c93b31f7ccee1acdafdc9b263eb5c41c0cbeb03"
+    },
+    "P10-T1": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 1,
+      "base": "656e89618107281337ff733a37c12aea22c4f1d6",
+      "follow_ups": [
+        "[follow-up] services/api/domains/issues/management/commands/seed_synthetic.py (_reset, about line 515) does not delete SatisfactionRating rows before deleting synthetic issues. SatisfactionRating.issue is PROTECT, so once any synthetic VERIFIED/CLOSED request is rated, the reset should fail with ProtectedError and roll back. This was found by reading the code and not run. It affects only the dev/demo command and loses no data. This is the delete-path pitfall in learning.md, and the file is outside the task allow-list.",
+        "[follow-up] apps/web/src/features/issues/IssueDetailPage.tsx: the star radio group's arrow keys change the selected score but do not move focus. Repeated arrow presses from the same button therefore stick at one value. There is also no roving tabindex. Tab plus Enter/Space still works.",
+        "[follow-up] IssueDetailPage.tsx: SatisfactionCard is not keyed by row.id (DuplicateReview is). An unsent score, comment or submit error can carry over to another request when navigating between cached requests, so a rating could be submitted with a stale draft. Add key={row.id}.",
+        "[follow-up] IssueDetailPage.tsx: any error from the rating GET, including 500 or a network failure, is shown to bank users as 'No rating submitted yet'. DataSoft staff viewing an unrated request see only the 'How did we do?' heading with no empty-state text.",
+        "[follow-up] AnalyticsPage.tsx: the satisfaction panel ignores the date, product and type filters (only the bank filter applies) and does not say it is all-time. The panel also renders only when the main analytics query has data. The distribution bars use hardcoded colours, and the long single-line JSX is hard to read.",
+        "[follow-up] services/api/tests/test_p10_t1_feedback.py gaps: no test for score 0, for the summary organization filter, for a bank user passing another bank's organization to /summary/ (the code ignores it correctly), for Issue Verifier submission, for Support Agent read access, or for recent_comments content and tenant scoping. The summary test also does not assert that its two POSTs succeeded, although the counts imply it.",
+        "[follow-up] services/api/domains/feedback/services.py: PermissionDenied is already imported at module level but is re-imported inside create_rating twice. Remove the redundant local imports."
+      ]
+    },
+    "P10-T3": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 2,
+      "base": "45c50c7a1f7521f848e285a3cdd7a0f47ca96d82",
+      "follow_ups": [
+        "[follow-up] services/api/domains/macros/api.py (render): {{status}} renders the raw enum code, for example IN_PROGRESS, and {{product}} or {{reference}} render as an empty string when unset. The inserted text can end up in a client-visible comment, so use get_status_display() or a readable label.",
+        "[follow-up] services/api/domains/macros/api.py (create and patch): mask_sensitive is applied to the template body only, not to name or category. Those are staff-only fields, but shared ones are visible to all staff.",
+        "[follow-up] apps/web/src/features/issues/IssueCollaboration.tsx (insertTemplate): a render still in flight is appended to whatever the composer holds when it resolves. Navigating to another request in that window could put one bank's reference or title into another request's draft, if CommentsPanel stays mounted. Nothing auto-posts. Key the panel by issue id or discard stale responses.",
+        "[follow-up] apps/web/src/features/issues/IssueCollaboration.tsx (template picker): there is no loading or 'no matching templates' state. Every template shows as an always-visible button rather than a collapsible menu, which grows long as templates are added. role=\"list\" is set on a container whose children are buttons, not list items.",
+        "[follow-up] apps/web/src/app/Shell.tsx and nav.ts: /templates is not in navFor, so the top bar shows the generic 'Service portal' title on that page. Check that NavIcon has an icon for 'Reply templates'.",
+        "[follow-up] apps/web/src/features/macros/TemplatesPage.tsx: delete has no confirmation. A delete error appears inside the create/edit form, away from the button clicked. Deleting the template being edited leaves the form in edit mode, so the next save returns 404.",
+        "[follow-up] services/api/tests/test_p10_t3_macros.py: missing cases are a draft issue returning 404 on render, another staff member getting 404 on render, patch or delete of a private template, anonymous or must-change-password access, length limits after masking, and audit records for update and delete. No frontend unit test covers template filtering or insertion.",
+        "[follow-up] services/api/domains/macros/api.py: models_q_shared_or_owner imports Q inside the function and should be a module-level import. require_staff is called a second time inside the transactions only to get the organization.",
+        "[follow-up] UI: this read-only review did not click through the template picker or /templates in a browser. Per learning.md section 8, verify both as Support Agent and DataSoft Admin, including at 360px width, and confirm bank users see neither."
+      ],
+      "rebased_onto": "2eb9600907b08fe96cabfa114c5cf442faf86b5a"
+    },
+    "P10-T4": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 1,
+      "base": "caeb6ab0ce950f92795e09d3a082a2377cef2d19",
+      "follow_ups": [
+        "[follow-up] Rebase check: settings.py and urls.py each add only the sla line and keep the feedback and macros lines. No blocking defect found in the SLA code. Gates were taken as reported (all exit 0) and not re-run in this read-only review.",
+        "[follow-up] services/api/domains/sla/api.py (SlaPolicyDetailView.put/patch): update does not catch IntegrityError, unlike create. A PUT that omits `organization` on a bank policy is uniqueness-checked against the default (None) rather than the stored bank, so it returns a false 'already exists' 400 when a default exists for that priority. A concurrent duplicate update would return 500.",
+        "[follow-up] apps/web/src/features/tenants/AdminFrame.tsx has no 'SLA policies' entry in SECTIONS. The page is reachable only through the extra top-nav item added in nav.ts. AdminFrame is outside this task's allowed paths.",
+        "[follow-up] sla_scan is only documented as 'run periodically' (domains/sla/README.md). Nothing in scripts/dev.mjs or the worker schedules it, so alerts appear only when someone runs it by hand.",
+        "[follow-up] sla_scan makes several queries per open issue (policy lookup, events, comments, staff check per author, recipients) with no prefetching. The summary endpoint also computes every issue in Python on each dashboard load.",
+        "[follow-up] clock.py: resolution stops at the first delivery and stays completed after a failed verification or a reopen. This matches the acceptance wording, but reworked requests then show no running resolution clock or alerts. For VERIFIED or CLOSED issues without delivery events, it falls back to updated_at, which later edits can move.",
+        "[follow-up] UI text differs from the acceptance example: a completed breach shows 'Resolution breached by Xh Ym' rather than 'breached 2h ago'. The dashboard tile gives staff no bank filter and does not show the per-priority breach rate.",
+        "[follow-up] Test gaps: no test of the summary for an unauthenticated or no-role user, no test that bank users cannot POST, PATCH or DELETE policies (only GET is checked for 403), and no test of audit records for policy changes or of excluding drafts for staff."
+      ]
+    },
+    "P10-T2": {
+      "mode": "native-windows",
+      "implemented_by": "codex (agent-runner)",
+      "gates": [
+        "node scripts/validate-repo.mjs: EXIT 0",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run: EXIT 0",
+        "node scripts/check-contract.mjs: EXIT 0",
+        "node scripts/dev.mjs lint: EXIT 0",
+        "node scripts/dev.mjs test: EXIT 0"
+      ],
+      "review": "codex read-only PASS",
+      "attempts": 1,
+      "base": "870d050b399efaf92c213900004c44d0d3eeb581",
+      "follow_ups": [
+        "[follow-up] Support Agents get no sidebar entry for /admin/announcements: apps/web/src/features/auth/nav.ts adds it only for DATASOFT_ADMIN, while the acceptance criteria ask for a nav entry for DataSoft staff and admin. They can still reach the page through the 'Manage announcements' button on the Dashboard.",
+        "[follow-up] Audit records for announcement.created and announcement.updated store only announcement_id. Changes to audience, severity, time window or active state cannot be reconstructed from the audit log, and no test checks that these records are written.",
+        "[follow-up] A very large numeric ?product= value on /api/announcements/ or /api/announcements/active/ passes the isdecimal() check and is likely to cause a 500 at the database. An unknown ?severity= value silently returns an empty list.",
+        "[follow-up] PATCH in AnnouncementDetailView takes no row lock and has no version check, so concurrent staff edits are last-write-wins.",
+        "[follow-up] Test gaps: no test for a Support Agent creating, a bank verifier getting 403 on /api/announcements/organizations/, ends_at <= starts_at rejection, or rejection of a DataSoft organization in organization_ids. There are no frontend tests for the dismissal logic, the Dhaka time conversion or the redirectFor exception for /admin/announcements.",
+        "[follow-up] The product known-issue notice in IssueDraftPage.tsx and the strip item in Announcements.tsx have very long inline style and JSX lines and hard-coded hex colours instead of the existing CSS tokens. The notice is also mis-indented."
+      ],
+      "rebased_onto": "93d4b435e2244884168970974c6361676316991a"
     }
   },
   "latest_review": "PASS"

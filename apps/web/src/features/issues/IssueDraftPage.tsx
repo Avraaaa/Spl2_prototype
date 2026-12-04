@@ -22,6 +22,8 @@ import {
   type DraftErrors,
 } from './draftForm';
 import { ISSUE_KEY, useIssue, useIssues, useProducts } from './hooks';
+import { IssuePreviewDialog } from './IssuePreviewDialog';
+import { useActiveAnnouncements } from '../announcements/Announcements';
 import {
   ATTACHMENT_ACCEPT,
   attachmentKind,
@@ -112,6 +114,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
   const related = useIssues({ status: 'SUBMITTED' });
   const recurring = useIssues({ status: 'CLOSED' });
   const [draft, setDraft] = useState<Draft>(() => (existing ? draftFromIssue(existing) : blankDraft()));
+  const productAnnouncements = useActiveAnnouncements(draft.product || null);
   const [stored, setStored] = useState<Stored | null>(existing ? { id: existing.id, version: existing.version ?? 1 } : null);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [attachments, setAttachments] = useState<QueuedFile[]>([]);
@@ -120,6 +123,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
   const [labelTouched, setLabelTouched] = useState(false);
   const [submissionComment, setSubmissionComment] = useState('');
   const [maskReviewOpen, setMaskReviewOpen] = useState(false);
+  const [previewIssueId, setPreviewIssueId] = useState<number | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSuggestionInput({ title: draft.title ?? '', description: draft.description ?? '', product: draft.product ?? null, module: draft.module ?? null }), 500);
@@ -307,6 +311,11 @@ function DraftForm({ existing }: { existing?: Issue }) {
         title={existing ? `Edit ${existing.reference}` : 'New request'}
         subtitle="Fields marked * are required before you can submit."
       />
+        {draft.product && (productAnnouncements.data ?? []).filter(item => item.severity === 'KNOWN_ISSUE' || item.severity === 'OUTAGE').map(item => (
+          <aside className={`alert ${item.severity === 'OUTAGE' ? 'error' : 'warning'}`} style={{ borderInlineStart: `4px solid ${item.severity === 'OUTAGE' ? '#dc2626' : '#d97706'}` }} key={item.id} role="status">
+            <strong>Known issue: {item.title}</strong> — {item.body} — you may not need to raise a new request.
+          </aside>
+        ))}
       <form className="card form-grid" onSubmit={e => run(e, 'submit')} noValidate>
         <Field {...field('title', 'Title')}>
           <input
@@ -369,7 +378,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
               const status = typeof row.status === 'string' ? row.status : '';
               return (
                 <div className="suggestion-row" key={candidateId}>
-                  <span><strong>{typeof row.reference === 'string' ? row.reference : `Match ${index + 1}`}</strong> · {row.title}<small className="muted">{statusLabel(status)}</small></span>
+                  <span><button type="button" className="issue-preview-link" onClick={() => setPreviewIssueId(candidateId)}>{typeof row.reference === 'string' ? row.reference : `Match ${index + 1}`} · {row.title}</button><small className="muted">{statusLabel(status)}</small></span>
                   <button type="button" className="btn small ghost" onClick={() => feedback.mutate(candidateId)} disabled={feedback.isPending}>Not a match</button>
                 </div>
               );
@@ -567,6 +576,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
           </button>
         </div>
       </form>
+      {previewIssueId !== null && <IssuePreviewDialog id={previewIssueId} openInNewTab onClose={() => setPreviewIssueId(null)} />}
     </section>
   );
 }

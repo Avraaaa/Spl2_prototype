@@ -1,0 +1,629 @@
+{
+  "dataset_revision": "p7t9-live",
+  "sample_count": 790,
+  "ranking": {
+    "lexical": {
+      "status": "OK",
+      "hit_rate@5": 0.738,
+      "mrr@5": 0.6165,
+      "ndcg@5": 0.4043,
+      "sample_count": 790,
+      "per_tenant_language": {
+        "NWD:English": {
+          "status": "OK",
+          "hit_rate@5": 0.8539,
+          "mrr@5": 0.7414,
+          "ndcg@5": 0.4809,
+          "sample_count": 89
+        },
+        "RSD:Banglish": {
+          "status": "OK",
+          "hit_rate@5": 0.7949,
+          "mrr@5": 0.6571,
+          "ndcg@5": 0.4119,
+          "sample_count": 78
+        },
+        "RSD:English": {
+          "status": "OK",
+          "hit_rate@5": 0.8354,
+          "mrr@5": 0.7291,
+          "ndcg@5": 0.5021,
+          "sample_count": 79
+        },
+        "NWD:Code-switched": {
+          "status": "OK",
+          "hit_rate@5": 0.8313,
+          "mrr@5": 0.6458,
+          "ndcg@5": 0.5011,
+          "sample_count": 83
+        },
+        "NWD:Typo": {
+          "status": "OK",
+          "hit_rate@5": 0.8421,
+          "mrr@5": 0.7702,
+          "ndcg@5": 0.4776,
+          "sample_count": 76
+        },
+        "RSD:Bangla": {
+          "status": "OK",
+          "hit_rate@5": 0.3158,
+          "mrr@5": 0.2105,
+          "ndcg@5": 0.1036,
+          "sample_count": 76
+        },
+        "NWD:Bangla": {
+          "status": "OK",
+          "hit_rate@5": 0.3625,
+          "mrr@5": 0.2477,
+          "ndcg@5": 0.1191,
+          "sample_count": 80
+        },
+        "RSD:Code-switched": {
+          "status": "OK",
+          "hit_rate@5": 0.8649,
+          "mrr@5": 0.7615,
+          "ndcg@5": 0.5677,
+          "sample_count": 74
+        },
+        "RSD:Typo": {
+          "status": "OK",
+          "hit_rate@5": 0.8816,
+          "mrr@5": 0.775,
+          "ndcg@5": 0.4682,
+          "sample_count": 76
+        },
+        "NWD:Banglish": {
+          "status": "OK",
+          "hit_rate@5": 0.7848,
+          "mrr@5": 0.6207,
+          "ndcg@5": 0.4036,
+          "sample_count": 79
+        }
+      },
+      "per_request_type": {
+        "bug": {
+          "status": "OK",
+          "hit_rate@5": 0.755,
+          "mrr@5": 0.622,
+          "ndcg@5": 0.4123,
+          "sample_count": 498
+        },
+        "change": {
+          "status": "OK",
+          "hit_rate@5": 0.6538,
+          "mrr@5": 0.5449,
+          "ndcg@5": 0.3632,
+          "sample_count": 78
+        },
+        "feature": {
+          "status": "OK",
+          "hit_rate@5": 0.7397,
+          "mrr@5": 0.6575,
+          "ndcg@5": 0.3998,
+          "sample_count": 73
+        },
+        "support": {
+          "status": "OK",
+          "hit_rate@5": 0.7234,
+          "mrr@5": 0.6156,
+          "ndcg@5": 0.4007,
+          "sample_count": 141
+        }
+      },
+      "per_variant": {
+        "Bangla": {
+          "status": "OK",
+          "hit_rate@5": 0.3397,
+          "mrr@5": 0.2296,
+          "ndcg@5": 0.1115,
+          "sample_count": 156
+        },
+        "Banglish": {
+          "status": "OK",
+          "hit_rate@5": 0.7898,
+          "mrr@5": 0.6387,
+          "ndcg@5": 0.4077,
+          "sample_count": 157
+        },
+        "Code-switched": {
+          "status": "OK",
+          "hit_rate@5": 0.8471,
+          "mrr@5": 0.7003,
+          "ndcg@5": 0.5325,
+          "sample_count": 157
+        },
+        "English": {
+          "status": "OK",
+          "hit_rate@5": 0.8452,
+          "mrr@5": 0.7356,
+          "ndcg@5": 0.4909,
+          "sample_count": 168
+        },
+        "Typo": {
+          "status": "OK",
+          "hit_rate@5": 0.8618,
+          "mrr@5": 0.7726,
+          "ndcg@5": 0.4729,
+          "sample_count": 152
+        }
+      },
+      "hard_negatives": {
+        "false_positive_rate@5": 0.3797,
+        "sample_count": 790
+      }
+    },
+    "dense": {
+      "status": "OK",
+      "hit_rate@5": 0.9165,
+      "mrr@5": 0.8175,
+      "ndcg@5": 0.6959,
+      "sample_count": 790,
+      "per_tenant_language": {
+        "NWD:English": {
+          "status": "OK",
+          "hit_rate@5": 0.9888,
+          "mrr@5": 0.9189,
+          "ndcg@5": 0.8264,
+          "sample_count": 89
+        },
+        "RSD:Banglish": {
+          "status": "OK",
+          "hit_rate@5": 0.8205,
+          "mrr@5": 0.6246,
+          "ndcg@5": 0.3949,
+          "sample_count": 78
+        },
+        "RSD:English": {
+          "status": "OK",
+          "hit_rate@5": 1.0,
+          "mrr@5": 0.9281,
+          "ndcg@5": 0.8548,
+          "sample_count": 79
+        },
+        "NWD:Code-switched": {
+          "status": "OK",
+          "hit_rate@5": 0.9759,
+          "mrr@5": 0.9056,
+          "ndcg@5": 0.7813,
+          "sample_count": 83
+        },
+        "NWD:Typo": {
+          "status": "OK",
+          "hit_rate@5": 0.9868,
+          "mrr@5": 0.9463,
+          "ndcg@5": 0.8495,
+          "sample_count": 76
+        },
+        "RSD:Bangla": {
+          "status": "OK",
+          "hit_rate@5": 0.9342,
+          "mrr@5": 0.8162,
+          "ndcg@5": 0.6785,
+          "sample_count": 76
+        },
+        "NWD:Bangla": {
+          "status": "OK",
+          "hit_rate@5": 0.9,
+          "mrr@5": 0.7467,
+          "ndcg@5": 0.6124,
+          "sample_count": 80
+        },
+        "RSD:Code-switched": {
+          "status": "OK",
+          "hit_rate@5": 1.0,
+          "mrr@5": 0.9482,
+          "ndcg@5": 0.8211,
+          "sample_count": 74
+        },
+        "RSD:Typo": {
+          "status": "OK",
+          "hit_rate@5": 0.9605,
+          "mrr@5": 0.9342,
+          "ndcg@5": 0.845,
+          "sample_count": 76
+        },
+        "NWD:Banglish": {
+          "status": "OK",
+          "hit_rate@5": 0.5949,
+          "mrr@5": 0.4053,
+          "ndcg@5": 0.2904,
+          "sample_count": 79
+        }
+      },
+      "per_request_type": {
+        "bug": {
+          "status": "OK",
+          "hit_rate@5": 0.9137,
+          "mrr@5": 0.8165,
+          "ndcg@5": 0.6985,
+          "sample_count": 498
+        },
+        "change": {
+          "status": "OK",
+          "hit_rate@5": 0.8846,
+          "mrr@5": 0.8167,
+          "ndcg@5": 0.6652,
+          "sample_count": 78
+        },
+        "feature": {
+          "status": "OK",
+          "hit_rate@5": 0.9315,
+          "mrr@5": 0.8201,
+          "ndcg@5": 0.7024,
+          "sample_count": 73
+        },
+        "support": {
+          "status": "OK",
+          "hit_rate@5": 0.9362,
+          "mrr@5": 0.8202,
+          "ndcg@5": 0.7005,
+          "sample_count": 141
+        }
+      },
+      "per_variant": {
+        "Bangla": {
+          "status": "OK",
+          "hit_rate@5": 0.9167,
+          "mrr@5": 0.7806,
+          "ndcg@5": 0.6446,
+          "sample_count": 156
+        },
+        "Banglish": {
+          "status": "OK",
+          "hit_rate@5": 0.707,
+          "mrr@5": 0.5142,
+          "ndcg@5": 0.3423,
+          "sample_count": 157
+        },
+        "Code-switched": {
+          "status": "OK",
+          "hit_rate@5": 0.9873,
+          "mrr@5": 0.9257,
+          "ndcg@5": 0.8,
+          "sample_count": 157
+        },
+        "English": {
+          "status": "OK",
+          "hit_rate@5": 0.994,
+          "mrr@5": 0.9232,
+          "ndcg@5": 0.8398,
+          "sample_count": 168
+        },
+        "Typo": {
+          "status": "OK",
+          "hit_rate@5": 0.9737,
+          "mrr@5": 0.9402,
+          "ndcg@5": 0.8473,
+          "sample_count": 152
+        }
+      },
+      "hard_negatives": {
+        "false_positive_rate@5": 0.3127,
+        "sample_count": 790
+      }
+    },
+    "hybrid": {
+      "status": "OK",
+      "hit_rate@5": 0.8772,
+      "mrr@5": 0.7418,
+      "ndcg@5": 0.5417,
+      "sample_count": 790,
+      "per_tenant_language": {
+        "NWD:English": {
+          "status": "OK",
+          "hit_rate@5": 0.9775,
+          "mrr@5": 0.8773,
+          "ndcg@5": 0.6434,
+          "sample_count": 89
+        },
+        "RSD:Banglish": {
+          "status": "OK",
+          "hit_rate@5": 0.8846,
+          "mrr@5": 0.6812,
+          "ndcg@5": 0.4493,
+          "sample_count": 78
+        },
+        "RSD:English": {
+          "status": "OK",
+          "hit_rate@5": 0.962,
+          "mrr@5": 0.8357,
+          "ndcg@5": 0.6624,
+          "sample_count": 79
+        },
+        "NWD:Code-switched": {
+          "status": "OK",
+          "hit_rate@5": 0.9639,
+          "mrr@5": 0.8333,
+          "ndcg@5": 0.7002,
+          "sample_count": 83
+        },
+        "NWD:Typo": {
+          "status": "OK",
+          "hit_rate@5": 0.9868,
+          "mrr@5": 0.9265,
+          "ndcg@5": 0.6638,
+          "sample_count": 76
+        },
+        "RSD:Bangla": {
+          "status": "OK",
+          "hit_rate@5": 0.6842,
+          "mrr@5": 0.495,
+          "ndcg@5": 0.2811,
+          "sample_count": 76
+        },
+        "NWD:Bangla": {
+          "status": "OK",
+          "hit_rate@5": 0.6375,
+          "mrr@5": 0.4062,
+          "ndcg@5": 0.2563,
+          "sample_count": 80
+        },
+        "RSD:Code-switched": {
+          "status": "OK",
+          "hit_rate@5": 0.9865,
+          "mrr@5": 0.9032,
+          "ndcg@5": 0.7209,
+          "sample_count": 74
+        },
+        "RSD:Typo": {
+          "status": "OK",
+          "hit_rate@5": 0.9605,
+          "mrr@5": 0.9167,
+          "ndcg@5": 0.6652,
+          "sample_count": 76
+        },
+        "NWD:Banglish": {
+          "status": "OK",
+          "hit_rate@5": 0.7215,
+          "mrr@5": 0.5395,
+          "ndcg@5": 0.3666,
+          "sample_count": 79
+        }
+      },
+      "per_request_type": {
+        "bug": {
+          "status": "OK",
+          "hit_rate@5": 0.8896,
+          "mrr@5": 0.753,
+          "ndcg@5": 0.5516,
+          "sample_count": 498
+        },
+        "change": {
+          "status": "OK",
+          "hit_rate@5": 0.8077,
+          "mrr@5": 0.6536,
+          "ndcg@5": 0.4849,
+          "sample_count": 78
+        },
+        "feature": {
+          "status": "OK",
+          "hit_rate@5": 0.8904,
+          "mrr@5": 0.7482,
+          "ndcg@5": 0.5239,
+          "sample_count": 73
+        },
+        "support": {
+          "status": "OK",
+          "hit_rate@5": 0.8652,
+          "mrr@5": 0.7479,
+          "ndcg@5": 0.5471,
+          "sample_count": 141
+        }
+      },
+      "per_variant": {
+        "Bangla": {
+          "status": "OK",
+          "hit_rate@5": 0.6603,
+          "mrr@5": 0.4495,
+          "ndcg@5": 0.2684,
+          "sample_count": 156
+        },
+        "Banglish": {
+          "status": "OK",
+          "hit_rate@5": 0.8025,
+          "mrr@5": 0.6099,
+          "ndcg@5": 0.4077,
+          "sample_count": 157
+        },
+        "Code-switched": {
+          "status": "OK",
+          "hit_rate@5": 0.9745,
+          "mrr@5": 0.8662,
+          "ndcg@5": 0.71,
+          "sample_count": 157
+        },
+        "English": {
+          "status": "OK",
+          "hit_rate@5": 0.9702,
+          "mrr@5": 0.8577,
+          "ndcg@5": 0.6523,
+          "sample_count": 168
+        },
+        "Typo": {
+          "status": "OK",
+          "hit_rate@5": 0.9737,
+          "mrr@5": 0.9216,
+          "ndcg@5": 0.6645,
+          "sample_count": 152
+        }
+      },
+      "hard_negatives": {
+        "false_positive_rate@5": 0.3506,
+        "sample_count": 790
+      }
+    }
+  },
+  "labels": {
+    "accuracy@1": 0.9722,
+    "coverage": 0.9722,
+    "abstention_rate": 0.0278,
+    "sample_count": 612,
+    "per_tenant": {
+      "NWD": {
+        "accuracy@1": 0.9459,
+        "coverage": 0.9459,
+        "abstention_rate": 0.0541,
+        "sample_count": 314
+      },
+      "RSD": {
+        "accuracy@1": 1.0,
+        "coverage": 1.0,
+        "abstention_rate": 0.0,
+        "sample_count": 298
+      }
+    },
+    "per_request_type": {
+      "bug": {
+        "accuracy@1": 0.9705,
+        "coverage": 0.9705,
+        "abstention_rate": 0.0295,
+        "sample_count": 407,
+        "per_tenant": {
+          "NWD": {
+            "accuracy@1": 0.9415,
+            "coverage": 0.9415,
+            "abstention_rate": 0.0585,
+            "sample_count": 205
+          },
+          "RSD": {
+            "accuracy@1": 1.0,
+            "coverage": 1.0,
+            "abstention_rate": 0.0,
+            "sample_count": 202
+          }
+        }
+      },
+      "change": {
+        "accuracy@1": 0.9661,
+        "coverage": 0.9661,
+        "abstention_rate": 0.0339,
+        "sample_count": 59,
+        "per_tenant": {
+          "NWD": {
+            "accuracy@1": 0.9444,
+            "coverage": 0.9444,
+            "abstention_rate": 0.0556,
+            "sample_count": 36
+          },
+          "RSD": {
+            "accuracy@1": 1.0,
+            "coverage": 1.0,
+            "abstention_rate": 0.0,
+            "sample_count": 23
+          }
+        }
+      },
+      "feature": {
+        "accuracy@1": 0.9583,
+        "coverage": 0.9583,
+        "abstention_rate": 0.0417,
+        "sample_count": 48,
+        "per_tenant": {
+          "NWD": {
+            "accuracy@1": 0.92,
+            "coverage": 0.92,
+            "abstention_rate": 0.08,
+            "sample_count": 25
+          },
+          "RSD": {
+            "accuracy@1": 1.0,
+            "coverage": 1.0,
+            "abstention_rate": 0.0,
+            "sample_count": 23
+          }
+        }
+      },
+      "support": {
+        "accuracy@1": 0.9898,
+        "coverage": 0.9898,
+        "abstention_rate": 0.0102,
+        "sample_count": 98,
+        "per_tenant": {
+          "NWD": {
+            "accuracy@1": 0.9792,
+            "coverage": 0.9792,
+            "abstention_rate": 0.0208,
+            "sample_count": 48
+          },
+          "RSD": {
+            "accuracy@1": 1.0,
+            "coverage": 1.0,
+            "abstention_rate": 0.0,
+            "sample_count": 50
+          }
+        }
+      }
+    }
+  },
+  "topics": {
+    "purity": 0.0729,
+    "emerging_samples": 106,
+    "emerging_samples_proposed": 84,
+    "emerging_proposal_coverage": 0.7925,
+    "per_tenant": {
+      "NWD": {
+        "cluster_count": 1,
+        "purity": 0.0588
+      },
+      "RSD": {
+        "cluster_count": 1,
+        "purity": 0.0889
+      }
+    }
+  },
+  "masking": {
+    "true_positive": 210,
+    "false_positive": 0,
+    "false_negative": 26,
+    "precision": 1.0,
+    "recall": 0.8898,
+    "per_type": {
+      "otp": {
+        "true_positive": 53,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "card": {
+        "true_positive": 39,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "account": {
+        "true_positive": 39,
+        "false_positive": 0,
+        "false_negative": 26,
+        "precision": 1.0,
+        "recall": 0.6
+      },
+      "nid": {
+        "true_positive": 26,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "email": {
+        "true_positive": 13,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      "phone": {
+        "true_positive": 40,
+        "false_positive": 0,
+        "false_negative": 0,
+        "precision": 1.0,
+        "recall": 1.0
+      }
+    },
+    "altered_must_not_mask": []
+  },
+  "tenant_isolation": {
+    "cross_bank_candidates": 0
+  }
+}

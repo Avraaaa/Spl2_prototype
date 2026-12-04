@@ -459,6 +459,128 @@ paths:
               schema:
                 $ref: '#/components/schemas/AlertTestResult'
           description: ''
+  /api/announcements/:
+    get:
+      operationId: announcements_list
+      parameters:
+      - in: query
+        name: active
+        schema:
+          type: string
+      - in: query
+        name: product
+        schema:
+          type: integer
+      - in: query
+        name: severity
+        schema:
+          type: string
+      tags:
+      - announcements
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Announcement'
+          description: ''
+    post:
+      operationId: announcements_create
+      tags:
+      - announcements
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnnouncementRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AnnouncementRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AnnouncementRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+          description: ''
+  /api/announcements/{announcement_id}/:
+    patch:
+      operationId: announcements_partial_update
+      parameters:
+      - in: path
+        name: announcement_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - announcements
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAnnouncementRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAnnouncementRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAnnouncementRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Announcement'
+          description: ''
+  /api/announcements/active/:
+    get:
+      operationId: announcements_active_list
+      parameters:
+      - in: query
+        name: product
+        schema:
+          type: integer
+      tags:
+      - announcements
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActiveAnnouncement'
+          description: ''
+  /api/announcements/organizations/:
+    get:
+      operationId: announcements_organizations_list
+      tags:
+      - announcements
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AnnouncementOrganization'
+          description: ''
   /api/attachments/{id}/download/:
     get:
       operationId: attachments_download_retrieve
@@ -919,6 +1041,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DisplayColorsResponse'
+          description: ''
+  /api/feedback/ratings/:
+    get:
+      operationId: feedback_ratings_retrieve
+      parameters:
+      - in: query
+        name: issue
+        schema:
+          type: integer
+        required: true
+      tags:
+      - feedback
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rating'
+          description: ''
+    post:
+      operationId: feedback_ratings_create
+      tags:
+      - feedback
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RatingCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RatingCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RatingCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rating'
+          description: ''
+  /api/feedback/summary/:
+    get:
+      operationId: feedback_summary_retrieve
+      parameters:
+      - in: query
+        name: organization
+        schema:
+          type: integer
+      tags:
+      - feedback
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RatingSummary'
           description: ''
   /api/health/:
     get:
@@ -1850,6 +2036,144 @@ paths:
               schema:
                 $ref: '#/components/schemas/WorkflowSettings'
           description: ''
+  /api/macros/templates/:
+    get:
+      operationId: macros_templates_list
+      tags:
+      - macros
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ReplyTemplate'
+          description: ''
+    post:
+      operationId: macros_templates_create
+      tags:
+      - macros
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplyTemplateWriteRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ReplyTemplateWriteRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReplyTemplateWriteRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyTemplate'
+          description: ''
+  /api/macros/templates/{id}/:
+    get:
+      operationId: macros_templates_retrieve
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - macros
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyTemplate'
+          description: ''
+    patch:
+      operationId: macros_templates_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - macros
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedReplyTemplateEditRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedReplyTemplateEditRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedReplyTemplateEditRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplyTemplate'
+          description: ''
+    delete:
+      operationId: macros_templates_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - macros
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/macros/templates/{id}/render/:
+    post:
+      operationId: macros_templates_render_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - macros
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenderRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/RenderRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/RenderRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenderResponse'
+          description: ''
   /api/notifications/:
     get:
       operationId: notifications_list
@@ -2395,6 +2719,181 @@ paths:
               schema:
                 $ref: '#/components/schemas/TopicReviewResponse'
           description: ''
+  /api/sla/issues/:
+    get:
+      operationId: sla_issues_retrieve
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: string
+      tags:
+      - sla
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaResults'
+          description: ''
+  /api/sla/policies/:
+    get:
+      operationId: sla_policies_list
+      tags:
+      - sla
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Policy'
+          description: ''
+    post:
+      operationId: sla_policies_create
+      tags:
+      - sla
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+          description: ''
+  /api/sla/policies/{policy_id}/:
+    get:
+      operationId: sla_policies_retrieve
+      parameters:
+      - in: path
+        name: policy_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - sla
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+          description: ''
+    put:
+      operationId: sla_policies_update
+      parameters:
+      - in: path
+        name: policy_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - sla
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PolicyRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+          description: ''
+    patch:
+      operationId: sla_policies_partial_update
+      parameters:
+      - in: path
+        name: policy_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - sla
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPolicyRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPolicyRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPolicyRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Policy'
+          description: ''
+    delete:
+      operationId: sla_policies_destroy
+      parameters:
+      - in: path
+        name: policy_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - sla
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/sla/summary/:
+    get:
+      operationId: sla_summary_retrieve
+      parameters:
+      - in: query
+        name: organization
+        schema:
+          type: integer
+      tags:
+      - sla
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaSummary'
+          description: ''
   /api/tasks/:
     get:
       operationId: tasks_list
@@ -2646,6 +3145,36 @@ components:
           default: false
       required:
       - version
+    ActiveAnnouncement:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        body:
+          type: string
+          maxLength: 4000
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        product:
+          type: integer
+          nullable: true
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - body
+      - id
+      - severity
+      - starts_at
+      - title
     AlertChannel:
       type: object
       properties:
@@ -2800,6 +3329,106 @@ components:
             additionalProperties: {}
       required:
       - anchors
+    Announcement:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        title:
+          type: string
+          maxLength: 200
+        body:
+          type: string
+          maxLength: 4000
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        product:
+          type: integer
+          nullable: true
+        organization_ids:
+          type: array
+          items:
+            type: integer
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_by:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+        is_active:
+          type: boolean
+      required:
+      - body
+      - created_at
+      - created_by
+      - id
+      - severity
+      - starts_at
+      - title
+      - updated_at
+    AnnouncementOrganization:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 200
+        code:
+          type: string
+          maxLength: 20
+      required:
+      - code
+      - id
+      - name
+    AnnouncementRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        product:
+          type: integer
+          nullable: true
+        organization_ids:
+          type: array
+          items:
+            type: integer
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+      required:
+      - body
+      - severity
+      - starts_at
+      - title
     AssignRequest:
       type: object
       properties:
@@ -4284,6 +4913,35 @@ components:
             $ref: '#/components/schemas/EventsEnum'
         is_active:
           type: boolean
+    PatchedAnnouncementRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        severity:
+          $ref: '#/components/schemas/SeverityEnum'
+        product:
+          type: integer
+          nullable: true
+        organization_ids:
+          type: array
+          items:
+            type: integer
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
     PatchedIssueDraftEditRequest:
       type: object
       properties:
@@ -4405,6 +5063,28 @@ components:
             maxLength: 254
           - type: string
             maxLength: 0
+    PatchedPolicyRequest:
+      type: object
+      properties:
+        organization:
+          type: integer
+          nullable: true
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        first_response_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        resolution_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        at_risk_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
     PatchedProductColorWriteRequest:
       type: object
       properties:
@@ -4424,6 +5104,22 @@ components:
           format: email
           minLength: 1
           maxLength: 254
+    PatchedReplyTemplateEditRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        category:
+          type: string
+          maxLength: 100
+        is_shared:
+          type: boolean
     PatchedTaskEditRequest:
       type: object
       properties:
@@ -4467,6 +5163,67 @@ components:
           type: integer
           maximum: 3650
           minimum: 1
+    Policy:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        organization:
+          type: integer
+          nullable: true
+        organization_name:
+          type: string
+          readOnly: true
+          nullable: true
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        first_response_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        resolution_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        at_risk_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+      required:
+      - first_response_hours
+      - id
+      - organization_name
+      - priority
+      - resolution_hours
+    PolicyRequest:
+      type: object
+      properties:
+        organization:
+          type: integer
+          nullable: true
+        priority:
+          $ref: '#/components/schemas/PriorityEnum'
+        first_response_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        resolution_hours:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        at_risk_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        is_active:
+          type: boolean
+      required:
+      - first_response_hours
+      - priority
+      - resolution_hours
     PortalUser:
       type: object
       properties:
@@ -4576,6 +5333,76 @@ components:
           pattern: ^#[0-9A-Fa-f]{6}$
       required:
       - name
+    Rating:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        issue:
+          type: integer
+        issue_reference:
+          type: string
+          readOnly: true
+          nullable: true
+        score:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        comment:
+          type: string
+          maxLength: 1000
+        rated_by:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - id
+      - issue
+      - issue_reference
+      - rated_by
+      - score
+    RatingCreateRequest:
+      type: object
+      properties:
+        issue:
+          type: integer
+          minimum: 1
+        score:
+          type: integer
+          maximum: 5
+          minimum: 1
+        comment:
+          type: string
+          maxLength: 1000
+      required:
+      - issue
+      - score
+    RatingSummary:
+      type: object
+      properties:
+        average:
+          type: number
+          format: double
+          nullable: true
+        count:
+          type: integer
+        distribution:
+          type: object
+          additionalProperties:
+            type: integer
+        recent_comments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rating'
+      required:
+      - average
+      - count
+      - distribution
+      - recent_comments
     ReasonRequest:
       type: object
       properties:
@@ -4644,6 +5471,81 @@ components:
           format: binary
       required:
       - file
+    RenderRequestRequest:
+      type: object
+      properties:
+        issue:
+          type: integer
+          minimum: 1
+      required:
+      - issue
+    RenderResponse:
+      type: object
+      properties:
+        body:
+          type: string
+      required:
+      - body
+    ReplyTemplate:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 120
+        body:
+          type: string
+          maxLength: 4000
+        category:
+          type: string
+          maxLength: 100
+        is_shared:
+          type: boolean
+        owner:
+          type: integer
+          readOnly: true
+          nullable: true
+        owner_name:
+          type: string
+          readOnly: true
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - body
+      - created_at
+      - id
+      - name
+      - owner
+      - owner_name
+      - updated_at
+    ReplyTemplateWriteRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        category:
+          type: string
+          maxLength: 100
+        is_shared:
+          type: boolean
+      required:
+      - body
+      - name
     ReportBank:
       type: object
       properties:
@@ -4728,6 +5630,104 @@ components:
             $ref: '#/components/schemas/RolesEnum'
       required:
       - roles
+    SeverityEnum:
+      enum:
+      - INFO
+      - MAINTENANCE
+      - KNOWN_ISSUE
+      - OUTAGE
+      - RESOLVED
+      type: string
+      description: |-
+        * `INFO` - Info
+        * `MAINTENANCE` - Maintenance
+        * `KNOWN_ISSUE` - Known issue
+        * `OUTAGE` - Outage
+        * `RESOLVED` - Resolved
+    SlaCounts:
+      type: object
+      properties:
+        ON_TRACK:
+          type: integer
+        AT_RISK:
+          type: integer
+        BREACHED:
+          type: integer
+        MET:
+          type: integer
+        NOT_APPLICABLE:
+          type: integer
+      required:
+      - AT_RISK
+      - BREACHED
+      - MET
+      - NOT_APPLICABLE
+      - ON_TRACK
+    SlaPrioritySummary:
+      type: object
+      properties:
+        total:
+          type: integer
+        breached:
+          type: integer
+        breach_rate:
+          type: number
+          format: double
+      required:
+      - breach_rate
+      - breached
+      - total
+    SlaResults:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlaSnapshot'
+      required:
+      - results
+    SlaSnapshot:
+      type: object
+      properties:
+        issue_id:
+          type: integer
+        response:
+          $ref: '#/components/schemas/SlaTarget'
+        resolution:
+          $ref: '#/components/schemas/SlaTarget'
+      required:
+      - issue_id
+      - resolution
+      - response
+    SlaSummary:
+      type: object
+      properties:
+        counts:
+          $ref: '#/components/schemas/SlaCounts'
+        by_priority:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SlaPrioritySummary'
+      required:
+      - by_priority
+      - counts
+    SlaTarget:
+      type: object
+      properties:
+        state:
+          type: string
+        elapsed_hours:
+          type: number
+          format: double
+        remaining_hours:
+          type: number
+          format: double
+        completed:
+          type: boolean
+        paused:
+          type: boolean
+      required:
+      - state
     SubmitRequest:
       type: object
       properties:

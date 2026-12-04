@@ -21,7 +21,8 @@ export function navFor(user: RoleHolder): NavItem[] {
       { to: '/reports', label: 'Reports' },
       { to: '/analytics', label: 'Analytics' },
     ];
-    if (hasRole(user, 'DATASOFT_ADMIN')) items.push({ to: '/admin', label: 'Admin' });
+    if (hasRole(user, 'DATASOFT_ADMIN')) items.push({ to: '/admin', label: 'Admin' }, { to: '/admin/sla', label: 'SLA policies' });
+    if (hasRole(user, 'DATASOFT_ADMIN')) items.push({ to: '/admin/announcements', label: 'Announcements' });
     return items;
   }
   const items: NavItem[] = [
@@ -36,7 +37,7 @@ export function navFor(user: RoleHolder): NavItem[] {
   return items;
 }
 
-const CONSOLE_ONLY = ['/queue', '/my-work', '/tasks', '/admin'];
+const CONSOLE_ONLY = ['/queue', '/my-work', '/tasks', '/admin', '/templates'];
 const CLIENT_ONLY = ['/issues/new', '/awaiting'];
 
 const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
@@ -46,6 +47,6 @@ export function redirectFor(user: RoleHolder, path: string): string | null {
   const console_ = experienceOf(user) === 'console';
   if (console_ && (CLIENT_ONLY.some(p => under(path, p)) || /^\/issues\/\d+\/edit$/.test(path))) return '/';
   if (!console_ && CONSOLE_ONLY.some(p => under(path, p))) return '/';
-  if (path.startsWith('/admin') && !hasRole(user, 'DATASOFT_ADMIN')) return '/';
+  if (path.startsWith('/admin') && path !== '/admin/announcements' && !hasRole(user, 'DATASOFT_ADMIN')) return '/';
   return null;
 }

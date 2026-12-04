@@ -1,0 +1,988 @@
+diff --git a/apps/web/src/app/App.tsx b/apps/web/src/app/App.tsx
+index cb842f3..7bb0a80 100644
+--- a/apps/web/src/app/App.tsx
++++ b/apps/web/src/app/App.tsx
+@@ -18,7 +18,8 @@ import { ColorsAdminPage } from '../features/tenants/ColorsAdminPage';
+ import { ReportsPage } from '../features/reports/ReportsPage';
+ // ANCHOR P8-T5 imports (analytics)
+ import { TasksPage } from '../features/tasks/TasksPage';
+-// ANCHOR P8-T4 imports (stages, request board)
++import { RequestBoardPage } from '../features/board/RequestBoardPage';
++import { StagesAdminPage } from '../features/workflow/StagesAdminPage';
+ import { AdminFrame, WorkflowSettingsPage } from '../features/tenants/AdminFrame';
+ import { UsersAdminPage } from '../features/tenants/UsersAdminPage';
+ import { LabelAdminPage } from '../features/tenants/LabelAdminPage';
+@@ -61,7 +62,8 @@ export function App() {
+       <Route path="/awaiting" element={page(u => <IssueListPage me={u} mode="awaiting" />)} />
+       <Route path="/queue" element={page(u => <IssueListPage me={u} mode="queue" />)} />
+       <Route path="/my-work" element={page(u => <IssueListPage me={u} mode="mine" />)} />
+-      {/* ANCHOR P8-T4 routes (request board) */}
++      <Route path="/board" element={page(u => <RequestBoardPage me={u} />)} />
++      <Route path="/admin/stages" element={page(() => <AdminFrame><StagesAdminPage /></AdminFrame>)} />
+       <Route path="/tasks" element={page(u => <TasksPage me={u} />)} />
+       <Route path="/reports" element={page(u => <ReportsPage me={u} />)} />
+       {/* ANCHOR P8-T5 routes (analytics) */}
+diff --git a/apps/web/src/features/auth/nav.ts b/apps/web/src/features/auth/nav.ts
+index 2f123cc..45d274d 100644
+--- a/apps/web/src/features/auth/nav.ts
++++ b/apps/web/src/features/auth/nav.ts
+@@ -16,7 +16,7 @@ export function navFor(user: RoleHolder): NavItem[] {
+       { to: '/queue', label: 'Intake queue' },
+       { to: '/issues', label: 'All requests', end: true },
+       { to: '/my-work', label: 'My work' },
+-      // ANCHOR P8-T4 console nav (request board)
++      { to: '/board', label: 'Request board' },
+       { to: '/tasks', label: 'Tasks board' },
+       { to: '/reports', label: 'Reports' },
+       // ANCHOR P8-T5 console nav (analytics)
+diff --git a/apps/web/src/features/board/RequestBoardPage.tsx b/apps/web/src/features/board/RequestBoardPage.tsx
+new file mode 100644
+index 0000000..7e0bdd4
+--- /dev/null
++++ b/apps/web/src/features/board/RequestBoardPage.tsx
+@@ -0,0 +1,194 @@
++import { useMemo, useState } from 'react';
++import { Link, useNavigate } from 'react-router-dom';
++import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
++import type { components } from '../../api/generated/schema';
++import { api } from '../../api/client';
++import { errorMessage } from '../auth/hooks';
++import type { PortalUser } from '../auth/roles';
++import { isStaff } from '../auth/nav';
++import { useBanks } from '../issues/hooks';
++import { ColorChip } from '../ui/ColorChip';
++import { useDisplayColors } from '../ui/useDisplayColors';
++import { priorityLabel, statusLabel, typeLabel } from '../ui/labels';
++import { PageHeader } from '../ui/PageHeader';
++import { canDropOnStatus, groupByStatusAndStage, type BoardCard, type BoardStage } from './boardModel';
++import './board.css';
++
++type BoardData = components['schemas']['IssueBoard'];
++type BoardIssue = components['schemas']['BoardIssue'] & BoardCard & {
++  organization_name: string;
++  assignee_name: string | null;
++  stage_name: string | null;
++  stage_color: string | null;
++};
++type Stage = components['schemas']['IssueStage'] & BoardStage & { position: number; is_active: boolean };
++type BoardFilters = { organization: string; assignee: string; priority: string; request_type: string; label: string };
++type AnyApi = {
++  GET: (path: string, init?: unknown) => Promise<{ data?: unknown; error?: unknown }>;
++  POST: (path: string, init?: unknown) => Promise<{ data?: unknown; error?: unknown; response: Response }>;
++};
++const anyApi = api as unknown as AnyApi;
++const COLUMNS = ['SUBMITTED', 'ACCEPTED', 'PENDING', 'IN_PROGRESS', 'AWAITING_VERIFICATION'];
++
++function allowedStatusTargets(status: string, staff: boolean): string[] {
++  if (!staff) return [];
++  if (status === 'SUBMITTED') return ['ACCEPTED'];
++  if (status === 'ACCEPTED') return ['PENDING'];
++  if (status === 'PENDING') return ['IN_PROGRESS'];
++  if (status === 'IN_PROGRESS') return ['AWAITING_VERIFICATION'];
++  return [];
++}
++
++function Card({ issue, stages, onStage, onStatus, onDragStart }: {
++  issue: BoardIssue;
++  stages: Stage[];
++  onStage: (issue: BoardIssue, stage: number | null) => void;
++  onStatus: (issue: BoardIssue, status: string) => void;
++  onDragStart: (issue: BoardIssue) => void;
++}) {
++  return (
++    <article className="card board-request" draggable onDragStart={event => {
++      event.dataTransfer.setData('text/plain', String(issue.id));
++      event.dataTransfer.effectAllowed = 'move';
++      onDragStart(issue);
++    }}>
++      <div className="board-card-title"><Link to={`/issues/${issue.id}`}>{issue.reference ?? `Request ${issue.id}`}</Link><strong>{issue.title || 'Untitled request'}</strong></div>
++      <div className="board-card-meta">
++        <ColorChip>{issue.organization_name}</ColorChip>
++        <ColorChip color={undefined}>{typeLabel(issue.request_type)}</ColorChip>
++        {issue.confirmed_label && <ColorChip>{issue.confirmed_label.name}</ColorChip>}
++        <span>{priorityLabel(issue.priority)}</span>
++        <span>{issue.assignee_name ?? 'Unassigned'}</span>
++      </div>
++      <label className="board-keyboard-move">
++        Move request
++        <select aria-label={`Move ${issue.reference ?? issue.id}`} value="" onChange={event => {
++          const [kind, value] = event.target.value.split(':');
++          if (kind === 'stage') onStage(issue, value === 'none' ? null : Number(value));
++          if (kind === 'status' && value) onStatus(issue, value);
++          event.target.value = '';
++        }}>
++          <option value="">Choose stage or status</option>
++          <option value="stage:none">Unstaged</option>
++          {stages.filter(stage => stage.status === issue.status && stage.is_active).map(stage => <option key={stage.id} value={`stage:${stage.id}`}>{stage.name}</option>)}
++          {allowedStatusTargets(issue.status, true).map(status => <option key={status} value={`status:${status}`}>{statusLabel(status)}</option>)}
++        </select>
++      </label>
++    </article>
++  );
++}
++
++export function RequestBoardPage({ me }: { me: PortalUser }) {
++  const staff = isStaff(me);
++  const navigate = useNavigate();
++  const qc = useQueryClient();
++  const colors = useDisplayColors();
++  const banks = useBanks(staff);
++  const [filters, setFilters] = useState<BoardFilters>({ organization: '', assignee: '', priority: '', request_type: '', label: '' });
++  const [notice, setNotice] = useState('');
++  const [draggedId, setDraggedId] = useState<number | null>(null);
++  const queryKey = ['request-board', filters] as const;
++  const board = useQuery({
++    queryKey,
++    enabled: staff,
++    queryFn: async () => {
++      const query = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== ''));
++      const { data, error } = await anyApi.GET('/api/issues/board/', { params: { query } });
++      if (!data) throw new Error(errorMessage(error));
++      return data as BoardData;
++    },
++  });
++  const moveStage = useMutation({
++    mutationFn: async ({ issue, stage }: { issue: BoardIssue; stage: number | null }) => {
++      const { data, error, response } = await anyApi.POST(`/api/issues/${issue.id}/stage/`, { body: { stage, version: issue.version } });
++      if (response.status === 409) throw new Error('This request changed. Reload the board and try again.');
++      if (!data) throw new Error(errorMessage(error));
++      return { issue, stage };
++    },
++    onMutate: async ({ issue, stage }) => {
++      await qc.cancelQueries({ queryKey });
++      const previous = qc.getQueryData<BoardData>(queryKey);
++      if (previous) {
++        const selected = previous.stages.find(item => item.id === stage);
++        qc.setQueryData<BoardData>(queryKey, { ...previous, issues: previous.issues.map(card => card.id === issue.id ? { ...card, stage, stage_name: selected?.name ?? null, stage_color: selected?.color ?? null } : card) });
++      }
++      return { previous };
++    },
++    onError: (_error, _variables, context) => { if (context?.previous) qc.setQueryData(queryKey, context.previous); },
++    onSettled: () => { qc.invalidateQueries({ queryKey: ['request-board'] }); qc.invalidateQueries({ queryKey: ['issues'] }); },
++  });
++  const startWork = useMutation({
++    mutationFn: async (issue: BoardIssue) => {
++      const { data, error, response } = await anyApi.POST(`/api/issues/${issue.id}/start/`, { body: { version: issue.version } });
++      if (response.status === 409) throw new Error('This request changed. Reload the board and try again.');
++      if (!data) throw new Error(errorMessage(error));
++      return issue.id;
++    },
++    onSuccess: () => { qc.invalidateQueries({ queryKey: ['request-board'] }); qc.invalidateQueries({ queryKey: ['issues'] }); },
++    onError: error => setNotice(error.message),
++  });
++  const stages = (board.data?.stages ?? []) as Stage[];
++  const issues = (board.data?.issues ?? []) as BoardIssue[];
++  const groups = useMemo(() => groupByStatusAndStage(issues, stages), [issues, stages]);
++  const transition = (issue: BoardIssue, status: string) => {
++    const allowed = allowedStatusTargets(issue.status, staff);
++    if (!canDropOnStatus(issue.status, status, allowed)) return;
++    if (issue.status === 'PENDING' && status === 'IN_PROGRESS') {
++      startWork.mutate(issue);
++      return;
++    }
++    setNotice(`Complete the ${statusLabel(status).toLowerCase()} action in the request workflow form.`);
++    navigate(`/issues/${issue.id}`);
++  };
++  const stageMove = (issue: BoardIssue, stage: number | null) => {
++    if (stage !== null && !stages.some(item => item.id === stage && item.status === issue.status && item.is_active)) return;
++    moveStage.mutate({ issue, stage });
++  };
++  if (!staff) return <section className="stack"><PageHeader title="Request board" /><p className="alert error">The request board is available to DataSoft staff.</p></section>;
++  return (
++    <section className="stack">
++      <PageHeader title="Request board" subtitle="Organize staff requests by lifecycle status and custom sub-stage." />
++      {notice && <p className="alert info" role="status">{notice}<button type="button" className="btn small" onClick={() => setNotice('')}>Dismiss</button></p>}
++      {board.isError && <p className="alert error" role="alert">{board.error.message}</p>}
++      {moveStage.isError && <p className="alert error" role="alert">{moveStage.error.message}</p>}
++      <div className="card toolbar">
++        <select aria-label="Bank filter" value={filters.organization} onChange={e => setFilters(old => ({ ...old, organization: e.target.value }))}><option value="">All banks</option>{(banks.data ?? []).map(bank => <option key={bank.id} value={bank.id}>{bank.name}</option>)}</select>
++        <select aria-label="Assignee filter" value={filters.assignee} onChange={e => setFilters(old => ({ ...old, assignee: e.target.value }))}><option value="">All assignees</option><option value="me">Assigned to me</option></select>
++        <select aria-label="Priority filter" value={filters.priority} onChange={e => setFilters(old => ({ ...old, priority: e.target.value }))}><option value="">All priorities</option>{['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map(value => <option key={value} value={value}>{priorityLabel(value)}</option>)}</select>
++        <select aria-label="Type filter" value={filters.request_type} onChange={e => setFilters(old => ({ ...old, request_type: e.target.value }))}><option value="">All types</option>{['BUG', 'CHANGE', 'FEATURE', 'SUPPORT'].map(value => <option key={value} value={value}>{typeLabel(value)}</option>)}</select>
++        <label>Confirmed label <input aria-label="Label filter" type="number" min="1" value={filters.label} onChange={e => setFilters(old => ({ ...old, label: e.target.value }))} /></label>
++      </div>
++      {board.isPending ? <p className="muted">Loading requests…</p> : (
++        <div className="request-board" aria-label="Request board">
++          {COLUMNS.map(status => {
++            const statusGroups = groups[status] ?? [{ stage: null, items: [] as BoardIssue[] }];
++            const dragged = issues.find(item => item.id === draggedId);
++            const validTarget = dragged ? canDropOnStatus(dragged.status, status, allowedStatusTargets(dragged.status, staff)) : true;
++            return <section key={status} className="board-column" aria-disabled={Boolean(dragged && !validTarget)} onDragOver={event => {
++              if (dragged && validTarget) event.preventDefault();
++            }} onDrop={event => {
++              event.preventDefault();
++              setDraggedId(null);
++              const issue = issues.find(item => item.id === Number(event.dataTransfer.getData('text/plain')));
++              if (issue) transition(issue, status);
++            }}>
++              <h2><ColorChip color={colors.data?.statuses[status]}>{statusLabel(status)}</ColorChip><span>{statusGroups.reduce((count, group) => count + group.items.length, 0)}</span></h2>
++              {dragged && !validTarget && <p className="muted" role="status" title="The workflow or your role does not allow this status change.">This status move is unavailable.</p>}
++              {statusGroups.map(group => <section key={group.stage?.id ?? 'unassigned'} className="board-stage-group" onDragOver={event => { if (group.stage) event.preventDefault(); }} onDrop={event => {
++                event.preventDefault();
++                event.stopPropagation();
++                setDraggedId(null);
++                const issue = issues.find(item => item.id === Number(event.dataTransfer.getData('text/plain')));
++                if (issue?.status === status) stageMove(issue, group.stage?.id ?? null);
++              }}>
++                <h3>{group.stage ? <ColorChip color={group.stage.color}>{group.stage.name}</ColorChip> : 'No sub-stage'} <span>{group.items.length}</span></h3>
++                {group.items.map(issue => <Card key={issue.id} issue={issue} stages={stages} onStage={stageMove} onStatus={transition} onDragStart={item => setDraggedId(item.id)} />)}
++              </section>)}
++            </section>;
++          })}
++        </div>
++      )}
++      {startWork.isPending && <span className="sr-only" role="status">Updating request status</span>}
++    </section>
++  );
++}
+diff --git a/apps/web/src/features/board/board.css b/apps/web/src/features/board/board.css
+new file mode 100644
+index 0000000..7e69660
+--- /dev/null
++++ b/apps/web/src/features/board/board.css
+@@ -0,0 +1,53 @@
++.request-board {
++  align-items: start;
++  display: grid;
++  gap: 1rem;
++  grid-auto-columns: minmax(17rem, 1fr);
++  grid-auto-flow: column;
++  overflow-x: auto;
++  padding-bottom: 1rem;
++}
++
++.board-column {
++  background: var(--surface-subtle, #f4f6fa);
++  border: 1px solid var(--border, #d8dee8);
++  border-radius: .75rem;
++  min-height: 16rem;
++  padding: .75rem;
++}
++
++.board-column > h2,
++.board-stage-group > h3 {
++  align-items: center;
++  display: flex;
++  justify-content: space-between;
++  margin: 0 0 .7rem;
++}
++
++.board-stage-group {
++  border-top: 1px solid var(--border, #d8dee8);
++  margin-top: .75rem;
++  min-height: 3rem;
++  padding-top: .65rem;
++}
++
++.board-request {
++  cursor: grab;
++  margin: .5rem 0;
++  padding: .75rem;
++}
++
++.board-request:active { cursor: grabbing; }
++
++.board-card-title { display: grid; gap: .35rem; }
++.board-card-meta { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .65rem; }
++.board-card-meta > span:not(.color-chip) { color: var(--text-muted, #526174); font-size: .85rem; }
++.board-keyboard-move { display: grid; font-size: .85rem; gap: .25rem; margin-top: .65rem; }
++.stage-admin-row { align-items: center; border-top: 1px solid var(--border, #d8dee8); display: flex; flex-wrap: wrap; gap: .5rem; padding: .65rem 0; }
++.stage-admin-row > input:first-child { flex: 1 1 12rem; }
++
++@media (max-width: 700px) {
++  .request-board { grid-auto-columns: minmax(82vw, 1fr); }
++  .board-card-meta { align-items: flex-start; flex-direction: column; }
++  .stage-admin-row { align-items: stretch; }
++}
+diff --git a/apps/web/src/features/board/board.test.ts b/apps/web/src/features/board/board.test.ts
+new file mode 100644
+index 0000000..3017a44
+--- /dev/null
++++ b/apps/web/src/features/board/board.test.ts
+@@ -0,0 +1,28 @@
++import { describe, expect, it } from 'vitest';
++import { groupByStatusAndStage, canDropOnStatus } from './boardModel';
++
++const items = [
++  { id: 1, status: 'SUBMITTED', stage: 2 },
++  { id: 2, status: 'SUBMITTED', stage: null },
++  { id: 3, status: 'PENDING', stage: 3 },
++];
++
++describe('request board helpers', () => {
++  it('groups cards under their status and stage, with an unassigned group', () => {
++    const grouped = groupByStatusAndStage(items, [
++      { id: 2, status: 'SUBMITTED', name: 'Triage', color: '#112233' },
++      { id: 3, status: 'PENDING', name: 'Ready', color: '#223344' },
++    ]);
++    expect(grouped.SUBMITTED.map(group => [group.stage?.name ?? null, group.items.map(item => item.id)])).toEqual([
++      ['Triage', [1]],
++      [null, [2]],
++    ]);
++    expect(grouped.PENDING[0].items.map(item => item.id)).toEqual([3]);
++  });
++
++  it('permits only server-declared staff lifecycle destinations', () => {
++    expect(canDropOnStatus('SUBMITTED', 'PENDING', ['PENDING'])).toBe(true);
++    expect(canDropOnStatus('SUBMITTED', 'CLOSED', ['PENDING'])).toBe(false);
++    expect(canDropOnStatus('SUBMITTED', 'SUBMITTED', ['PENDING'])).toBe(false);
++  });
++});
+diff --git a/apps/web/src/features/board/boardModel.ts b/apps/web/src/features/board/boardModel.ts
+new file mode 100644
+index 0000000..b2ceeac
+--- /dev/null
++++ b/apps/web/src/features/board/boardModel.ts
+@@ -0,0 +1,24 @@
++export type BoardCard = { id: number; status: string; stage: number | null };
++export type BoardStage = { id: number; status: string; name: string; color: string };
++export type StageGroup<TCard extends BoardCard> = { stage: BoardStage | null; items: TCard[] };
++
++export function groupByStatusAndStage<TCard extends BoardCard>(
++  cards: readonly TCard[],
++  stages: readonly BoardStage[],
++): Record<string, StageGroup<TCard>[]> {
++  const statuses = [...new Set([...stages.map(stage => stage.status), ...cards.map(card => card.status)])];
++  return Object.fromEntries(statuses.map(status => {
++    const statusStages = stages.filter(stage => stage.status === status);
++    const groups: StageGroup<TCard>[] = statusStages.map(stage => ({
++      stage,
++      items: cards.filter(card => card.status === status && card.stage === stage.id),
++    }));
++    const unassigned = cards.filter(card => card.status === status && card.stage === null);
++    if (unassigned.length || groups.length === 0) groups.push({ stage: null, items: unassigned });
++    return [status, groups];
++  }));
++}
++
++export function canDropOnStatus(from: string, to: string, allowed: readonly string[]): boolean {
++  return from !== to && allowed.includes(to);
++}
+diff --git a/apps/web/src/features/tenants/AdminFrame.tsx b/apps/web/src/features/tenants/AdminFrame.tsx
+index 2e57404..fd5ebe2 100644
+--- a/apps/web/src/features/tenants/AdminFrame.tsx
++++ b/apps/web/src/features/tenants/AdminFrame.tsx
+@@ -17,7 +17,7 @@ const SECTIONS = [
+   { to: '/admin/intelligence', label: 'Intelligence & privacy' },
+   // ANCHOR P8-T2 admin section (audit log)
+   { to: '/admin/settings', label: 'Workflow settings' },
+-  // ANCHOR P8-T4 admin section (stages)
++  { to: '/admin/stages', label: 'Workflow stages' },
+ ];
+ 
+ /** Administrator-only sub-navigation wrapped around each admin page. */
+diff --git a/apps/web/src/features/workflow/StagesAdminPage.tsx b/apps/web/src/features/workflow/StagesAdminPage.tsx
+new file mode 100644
+index 0000000..0c6875b
+--- /dev/null
++++ b/apps/web/src/features/workflow/StagesAdminPage.tsx
+@@ -0,0 +1,82 @@
++import { useState } from 'react';
++import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
++import type { components } from '../../api/generated/schema';
++import { api } from '../../api/client';
++import { errorMessage } from '../auth/hooks';
++import { PageHeader } from '../ui/PageHeader';
++import { ColorChip } from '../ui/ColorChip';
++
++type Stage = components['schemas']['IssueStage'];
++type StageBody = components['schemas']['IssueStageRequest'];
++type AnyApi = {
++  GET: (path: string, init?: unknown) => Promise<{ data?: unknown; error?: unknown }>;
++  POST: (path: string, init?: unknown) => Promise<{ data?: unknown; error?: unknown }>;
++  PATCH: (path: string, init?: unknown) => Promise<{ data?: unknown; error?: unknown }>;
++};
++const anyApi = api as unknown as AnyApi;
++const STAGE_STATUSES = ['SUBMITTED', 'ACCEPTED', 'PENDING', 'IN_PROGRESS', 'AWAITING_VERIFICATION'];
++
++export function StagesAdminPage() {
++  const qc = useQueryClient();
++  const [status, setStatus] = useState('SUBMITTED');
++  const [name, setName] = useState('');
++  const [color, setColor] = useState('#64748B');
++  const stages = useQuery({
++    queryKey: ['workflow-stages'],
++    queryFn: async () => {
++      const { data, error } = await anyApi.GET('/api/issues/stages/');
++      if (!data) throw new Error(errorMessage(error));
++      return data as Stage[];
++    },
++  });
++  const save = useMutation({
++    mutationFn: async ({ id, body }: { id?: number; body: StageBody }) => {
++      const result = id
++        ? await anyApi.PATCH(`/api/issues/stages/${id}/`, { body })
++        : await anyApi.POST('/api/issues/stages/', { body });
++      if (!result.data) throw new Error(errorMessage(result.error));
++      return result.data;
++    },
++    onSuccess: () => { qc.invalidateQueries({ queryKey: ['workflow-stages'] }); qc.invalidateQueries({ queryKey: ['request-board'] }); },
++  });
++  const create = () => {
++    if (!name.trim()) return;
++    save.mutate({ body: { status, name: name.trim(), color, position: (stages.data ?? []).filter(stage => stage.status === status).length, is_active: true } });
++    setName('');
++  };
++  const update = (stage: Stage, changes: Partial<StageBody>) => save.mutate({ id: stage.id, body: { name: stage.name, color: stage.color, position: stage.position, is_active: stage.is_active, ...changes } });
++  const ordered = [...(stages.data ?? [])].sort((a, b) => a.status.localeCompare(b.status) || a.position - b.position || a.id - b.id);
++  return (
++    <section className="stack">
++      <PageHeader title="Workflow stages" subtitle="Add staff-only sub-stages within the fixed request lifecycle." />
++      {stages.isError && <p className="alert error" role="alert">{stages.error.message}</p>}
++      {save.isError && <p className="alert error" role="alert">{save.error.message}</p>}
++      <form className="card toolbar" onSubmit={event => { event.preventDefault(); create(); }}>
++        <label>Status<select value={status} onChange={event => setStatus(event.target.value)}>{STAGE_STATUSES.map(item => <option key={item} value={item}>{item.replaceAll('_', ' ').toLowerCase()}</option>)}</select></label>
++        <label>Stage name<input value={name} maxLength={80} onChange={event => setName(event.target.value)} required /></label>
++        <label>Colour<input type="color" value={color} onChange={event => setColor(event.target.value)} /></label>
++        <ColorChip color={color}>{name || 'Stage preview'}</ColorChip>
++        <button className="btn primary" type="submit" disabled={save.isPending || !name.trim()}>Add stage</button>
++      </form>
++      {STAGE_STATUSES.map(group => <section className="card stack" key={group}>
++        <h2>{group.replaceAll('_', ' ').toLowerCase()}</h2>
++        {ordered.filter(stage => stage.status === group).map(stage => <StageRow key={stage.id} stage={stage} pending={save.isPending} onSave={changes => update(stage, changes)} />)}
++        {ordered.every(stage => stage.status !== group) && <p className="muted">No stages configured.</p>}
++      </section>)}
++    </section>
++  );
++}
++
++function StageRow({ stage, pending, onSave }: { stage: Stage; pending: boolean; onSave: (changes: Partial<StageBody>) => void }) {
++  const [name, setName] = useState(stage.name);
++  const [color, setColor] = useState(stage.color);
++  return <div className="stage-admin-row">
++    <input aria-label={`${stage.name} name`} value={name} maxLength={80} onChange={event => setName(event.target.value)} disabled={pending || !stage.is_active} />
++    <input aria-label={`${stage.name} colour`} type="color" value={color} onChange={event => setColor(event.target.value)} disabled={pending || !stage.is_active} />
++    <ColorChip color={color}>{name}</ColorChip>
++    <button className="btn small" disabled={pending || !name.trim() || (name === stage.name && color === stage.color)} onClick={() => onSave({ name: name.trim(), color })}>Save</button>
++    <button className="btn small" aria-label={`Move ${stage.name} up`} disabled={pending || stage.position === 0} onClick={() => onSave({ position: Math.max(0, stage.position - 1) })}>↑</button>
++    <button className="btn small" aria-label={`Move ${stage.name} down`} disabled={pending} onClick={() => onSave({ position: stage.position + 1 })}>↓</button>
++    <button className="btn small" disabled={pending} onClick={() => onSave({ is_active: !stage.is_active })}>{stage.is_active ? 'Deactivate' : 'Reactivate'}</button>
++  </div>;
++}
+diff --git a/services/api/domains/issues/migrations/0009_issue_stage.py b/services/api/domains/issues/migrations/0009_issue_stage.py
+new file mode 100644
+index 0000000..c6b8caf
+--- /dev/null
++++ b/services/api/domains/issues/migrations/0009_issue_stage.py
+@@ -0,0 +1,55 @@
++import django.db.models.deletion
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++    dependencies = [("issues", "0008_issue_synthetic_tag")]
++
++    operations = [
++        migrations.CreateModel(
++            name="IssueStage",
++            fields=[
++                (
++                    "id",
++                    models.BigAutoField(
++                        auto_created=True, primary_key=True, serialize=False, verbose_name="ID"
++                    ),
++                ),
++                (
++                    "status",
++                    models.CharField(
++                        choices=[
++                            ("SUBMITTED", "Submitted"),
++                            ("ACCEPTED", "Accepted"),
++                            ("PENDING", "Pending"),
++                            ("IN_PROGRESS", "In progress"),
++                            ("AWAITING_VERIFICATION", "Awaiting client verification"),
++                        ],
++                        max_length=24,
++                    ),
++                ),
++                ("name", models.CharField(max_length=80)),
++                ("color", models.CharField(default="#64748B", max_length=7)),
++                ("position", models.PositiveSmallIntegerField(default=0)),
++                ("is_active", models.BooleanField(default=True)),
++            ],
++            options={"ordering": ["status", "position", "id"]},
++        ),
++        migrations.AddConstraint(
++            model_name="issuestage",
++            constraint=models.UniqueConstraint(
++                fields=("status", "name"), name="unique_stage_name_status"
++            ),
++        ),
++        migrations.AddField(
++            model_name="issue",
++            name="stage",
++            field=models.ForeignKey(
++                blank=True,
++                null=True,
++                on_delete=django.db.models.deletion.PROTECT,
++                related_name="issues",
++                to="issues.issuestage",
++            ),
++        ),
++    ]
+diff --git a/services/api/domains/issues/models.py b/services/api/domains/issues/models.py
+index 3e896b8..c41ed36 100644
+--- a/services/api/domains/issues/models.py
++++ b/services/api/domains/issues/models.py
+@@ -34,6 +34,31 @@ class IssueStatus(models.TextChoices):
+     CLOSED = "CLOSED", "Closed"
+ 
+ 
++class IssueStage(models.Model):
++    """Staff-managed sub-stage within one fixed lifecycle status."""
++
++    status = models.CharField(
++        max_length=24,
++        choices=[
++            (IssueStatus.SUBMITTED, IssueStatus.SUBMITTED.label),
++            (IssueStatus.ACCEPTED, IssueStatus.ACCEPTED.label),
++            (IssueStatus.PENDING, IssueStatus.PENDING.label),
++            (IssueStatus.IN_PROGRESS, IssueStatus.IN_PROGRESS.label),
++            (IssueStatus.AWAITING_VERIFICATION, IssueStatus.AWAITING_VERIFICATION.label),
++        ],
++    )
++    name = models.CharField(max_length=80)
++    color = models.CharField(max_length=7, default="#64748B")
++    position = models.PositiveSmallIntegerField(default=0)
++    is_active = models.BooleanField(default=True)
++
++    class Meta:
++        ordering = ["status", "position", "id"]
++        constraints = [
++            models.UniqueConstraint(fields=["status", "name"], name="unique_stage_name_status"),
++        ]
++
++
+ class Issue(models.Model):
+     organization = models.ForeignKey(Organization, on_delete=models.PROTECT, related_name="issues")
+     # The primary key comes from PostgreSQL's sequence; reference is assigned once after insert.
+@@ -56,6 +81,9 @@ class Issue(models.Model):
+         "self", on_delete=models.PROTECT, null=True, blank=True, related_name="recurring_requests"
+     )
+     status = models.CharField(max_length=24, choices=IssueStatus.choices, default=IssueStatus.DRAFT)
++    stage = models.ForeignKey(
++        IssueStage, on_delete=models.PROTECT, null=True, blank=True, related_name="issues"
++    )
+     version = models.PositiveIntegerField(default=1)
+     assignee = models.ForeignKey(
+         settings.AUTH_USER_MODEL,
+diff --git a/services/api/domains/issues/stages_api.py b/services/api/domains/issues/stages_api.py
+new file mode 100644
+index 0000000..4ed85f2
+--- /dev/null
++++ b/services/api/domains/issues/stages_api.py
+@@ -0,0 +1,244 @@
++import re
++
++from django.db import IntegrityError, transaction
++from drf_spectacular.utils import extend_schema
++from rest_framework import serializers, status
++from rest_framework.exceptions import PermissionDenied, ValidationError
++from rest_framework.response import Response
++from rest_framework.views import APIView
++
++from domains.accounts.models import Membership
++from domains.accounts.roles import DATASOFT_ROLES
++from domains.audit.services import append_record
++from domains.tenants.models import OrganizationKind
++from domains.tenants.selectors import authorized_rows, get_authorized_object_or_404, portal_organization
++
++from .api import Conflict, visible_rows
++from .models import Issue, IssueEvent, IssueStage, IssueStatus, Priority, RequestType
++from .serializers import IssueSerializer
++
++BOARD_STATUSES = (
++    IssueStatus.SUBMITTED,
++    IssueStatus.ACCEPTED,
++    IssueStatus.PENDING,
++    IssueStatus.IN_PROGRESS,
++    IssueStatus.AWAITING_VERIFICATION,
++)
++
++
++def _require_staff(user, *, admin=False):
++    organization = portal_organization(user)
++    roles = frozenset({"DATASOFT_ADMIN"}) if admin else DATASOFT_ROLES
++    if (
++        organization is None
++        or organization.kind != OrganizationKind.DATASOFT
++        or not Membership.objects.filter(
++            user=user, organization=organization, role__in=roles
++        ).exists()
++    ):
++        message = "DataSoft Administrator role required." if admin else "DataSoft staff role required."
++        raise PermissionDenied(message)
++
++
++class IssueStageSerializer(serializers.ModelSerializer):
++    class Meta:
++        model = IssueStage
++        fields = ("id", "status", "name", "color", "position", "is_active")
++        read_only_fields = ("id",)
++
++    def validate_name(self, value):
++        value = value.strip()
++        if not value:
++            raise serializers.ValidationError("Stage name is required.")
++        return value
++
++    def validate_color(self, value):
++        if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
++            raise serializers.ValidationError("Use a six-digit hex colour.")
++        return value.upper()
++
++    def validate_status(self, value):
++        if value not in BOARD_STATUSES:
++            raise serializers.ValidationError(
++                "Stages are only available in active workflow statuses."
++            )
++        return value
++
++
++class IssueStageMoveSerializer(serializers.Serializer):
++    stage = serializers.IntegerField(allow_null=True)
++    version = serializers.IntegerField(min_value=1)
++
++
++class BoardIssueSerializer(IssueSerializer):
++    stage = serializers.IntegerField(allow_null=True, read_only=True)
++    stage_name = serializers.CharField(allow_null=True, read_only=True)
++    stage_color = serializers.CharField(allow_null=True, read_only=True)
++
++
++class IssueBoardSerializer(serializers.Serializer):
++    stages = IssueStageSerializer(many=True)
++    issues = BoardIssueSerializer(many=True)
++
++
++class StageListView(APIView):
++    @extend_schema(responses=IssueStageSerializer(many=True), tags=["workflow"])
++    def get(self, request):
++        _require_staff(request.user)
++        return Response(IssueStageSerializer(IssueStage.objects.all(), many=True).data)
++
++    @extend_schema(
++        request=IssueStageSerializer,
++        responses={201: IssueStageSerializer},
++        tags=["workflow"],
++    )
++    @transaction.atomic
++    def post(self, request):
++        _require_staff(request.user, admin=True)
++        data = IssueStageSerializer(data=request.data)
++        data.is_valid(raise_exception=True)
++        try:
++            stage = data.save()
++        except IntegrityError as exc:
++            raise ValidationError(
++                {"name": "A stage with this name already exists for the status."}
++            ) from exc
++        append_record(
++            organization=portal_organization(request.user),
++            actor=request.user,
++            action="workflow.stage_created",
++            payload={"stage_id": stage.pk, "status": stage.status, "name": stage.name},
++        )
++        return Response(IssueStageSerializer(stage).data, status=status.HTTP_201_CREATED)
++
++
++class StageDetailView(APIView):
++    @extend_schema(request=IssueStageSerializer, responses=IssueStageSerializer, tags=["workflow"])
++    @transaction.atomic
++    def patch(self, request, stage_id):
++        _require_staff(request.user, admin=True)
++        if "status" in request.data:
++            raise ValidationError({"status": "A stage cannot be moved between lifecycle statuses."})
++        stage = IssueStage.objects.filter(pk=stage_id).first()
++        if stage is None:
++            return Response(status=status.HTTP_404_NOT_FOUND)
++        data = IssueStageSerializer(stage, data=request.data, partial=True)
++        data.is_valid(raise_exception=True)
++        old = {
++            "name": stage.name,
++            "color": stage.color,
++            "position": stage.position,
++            "is_active": stage.is_active,
++        }
++        requested_position = data.validated_data.pop("position", None)
++        try:
++            stage = data.save()
++            if requested_position is not None:
++                siblings = list(
++                    IssueStage.objects.filter(status=stage.status).order_by("position", "id")
++                )
++                siblings.remove(stage)
++                siblings.insert(min(requested_position, len(siblings)), stage)
++                for position, sibling in enumerate(siblings):
++                    if sibling.position != position:
++                        IssueStage.objects.filter(pk=sibling.pk).update(position=position)
++                stage.refresh_from_db()
++        except IntegrityError as exc:
++            raise ValidationError(
++                {"name": "A stage with this name already exists for the status."}
++            ) from exc
++        new = {
++            "name": stage.name,
++            "color": stage.color,
++            "position": stage.position,
++            "is_active": stage.is_active,
++        }
++        if old != new:
++            append_record(
++                organization=portal_organization(request.user),
++                actor=request.user,
++                action="workflow.stage_updated",
++                payload={"stage_id": stage.pk, "before": old, "after": new},
++            )
++        return Response(IssueStageSerializer(stage).data)
++
++
++class BoardView(APIView):
++    @extend_schema(responses=IssueBoardSerializer, tags=["workflow"])
++    def get(self, request):
++        _require_staff(request.user)
++        rows = visible_rows(request.user).filter(status__in=BOARD_STATUSES).select_related("stage")
++        filters = {
++            "organization": "organization_id",
++            "assignee": "assignee_id",
++            "priority": "priority",
++            "request_type": "request_type",
++        }
++        for query_key, field in filters.items():
++            value = request.query_params.get(query_key)
++            if value:
++                if (
++                    query_key in {"organization", "assignee"}
++                    and value != "me"
++                    and not value.isdigit()
++                ):
++                    raise ValidationError({query_key: "Invalid filter."})
++                if query_key == "assignee" and value == "me":
++                    rows = rows.filter(assignee=request.user)
++                else:
++                    if query_key == "priority" and value not in Priority.values:
++                        raise ValidationError({query_key: "Invalid filter."})
++                    if query_key == "request_type" and value not in RequestType.values:
++                        raise ValidationError({query_key: "Invalid filter."})
++                    rows = rows.filter(**{field: value})
++        label = request.query_params.get("label")
++        if label:
++            if not label.isdigit():
++                raise ValidationError({"label": "Invalid filter."})
++            rows = rows.filter(label_selection__label_id=int(label))
++        board_issues = list(rows[:500])
++        payload = BoardIssueSerializer(board_issues, many=True, context={"request": request}).data
++        for item, issue in zip(payload, board_issues, strict=True):
++            item["stage"] = issue.stage_id
++            item["stage_name"] = issue.stage.name if issue.stage_id else None
++            item["stage_color"] = issue.stage.color if issue.stage_id else None
++        return Response(IssueBoardSerializer({"stages": IssueStage.objects.all(), "issues": payload}).data)
++
++
++class StageMoveView(APIView):
++    @transaction.atomic
++    @extend_schema(request=IssueStageMoveSerializer, responses=IssueSerializer, tags=["workflow"])
++    def post(self, request, issue_id):
++        _require_staff(request.user)
++        data = IssueStageMoveSerializer(data=request.data)
++        data.is_valid(raise_exception=True)
++        issue = get_authorized_object_or_404(
++            request.user,
++            authorized_rows(request.user, Issue.objects.select_for_update()),
++            issue_id,
++            allow_datasoft=True,
++        )
++        stage_id = data.validated_data["stage"]
++        stage = IssueStage.objects.filter(pk=stage_id, is_active=True).first() if stage_id else None
++        if stage_id and (stage is None or stage.status != issue.status):
++            raise ValidationError({"stage": "Choose an active stage for this request status."})
++        issue = Issue.objects.select_for_update().get(pk=issue.pk)
++        if issue.version != data.validated_data["version"]:
++            raise Conflict()
++        if issue.status not in BOARD_STATUSES:
++            raise ValidationError({"status": "This request is not on the staff board."})
++        if issue.stage_id == stage_id:
++            return Response(IssueSerializer(issue, context={"request": request}).data)
++        prior_stage = issue.stage_id
++        issue.stage = stage
++        issue.version += 1
++        issue.save(update_fields=["stage", "version", "updated_at"])
++        IssueEvent.objects.create(
++            issue=issue,
++            actor=request.user,
++            kind="STAGE_CHANGED",
++            from_status=issue.status,
++            to_status=issue.status,
++            details={"from_stage": prior_stage, "to_stage": stage_id},
++        )
++        return Response(IssueSerializer(issue, context={"request": request}).data)
+diff --git a/services/api/domains/issues/urls.py b/services/api/domains/issues/urls.py
+index c65a77b..cf8e25d 100644
+--- a/services/api/domains/issues/urls.py
++++ b/services/api/domains/issues/urls.py
+@@ -22,8 +22,13 @@ from .api import (
+     WorkflowAssigneesView,
+     WorkflowSettingsView,
+ )
++from .stages_api import BoardView, StageDetailView, StageListView, StageMoveView
+ 
+ urlpatterns = [
++    path("issues/board/", BoardView.as_view(), name="issue-board"),
++    path("issues/stages/", StageListView.as_view(), name="issue-stage-list"),
++    path("issues/stages/<int:stage_id>/", StageDetailView.as_view(), name="issue-stage-detail"),
++    path("issues/<int:issue_id>/stage/", StageMoveView.as_view(), name="issue-stage-move"),
+     path("issues/", IssueListView.as_view(), name="issue-list"),
+     path("issues/masking-preview/", MaskPreviewView.as_view(), name="issue-masking-preview"),
+     path("issues/masking-patterns/", MaskingPatternsView.as_view(), name="masking-pattern-list"),
+diff --git a/services/api/domains/issues/workflow.py b/services/api/domains/issues/workflow.py
+index 2b6a81d..25bf97a 100644
+--- a/services/api/domains/issues/workflow.py
++++ b/services/api/domains/issues/workflow.py
+@@ -61,6 +61,9 @@ def _record(
+     details: dict | None = None,
+ ) -> Issue:
+     now = timezone.now()
++    cleared_stage = issue.stage_id if issue.status != prior else None
++    if cleared_stage is not None:
++        issue.stage = None
+     if issue.status != prior:
+         issue.last_status_at = now
+     issue.version += 1
+@@ -74,6 +77,7 @@ def _record(
+         reason=mask_sensitive(reason),
+         details={
+             **(details or {}),
++            **({"cleared_stage": cleared_stage} if cleared_stage is not None else {}),
+             **({"comment": mask_sensitive(comment.strip())} if comment.strip() else {}),
+         },
+     )
+diff --git a/services/api/tests/test_p8_t4_stages.py b/services/api/tests/test_p8_t4_stages.py
+new file mode 100644
+index 0000000..840f5b0
+--- /dev/null
++++ b/services/api/tests/test_p8_t4_stages.py
+@@ -0,0 +1,124 @@
++import pytest
++from django.contrib.auth.models import User
++
++from domains.audit.models import AuditRecord
++from domains.issues.models import Issue, IssueEvent, IssueStatus
++from domains.issues.models import IssueStage
++
++pytestmark = pytest.mark.django_db
++
++
++def make_issue(org, user, *, status=IssueStatus.SUBMITTED):
++    return Issue.objects.create(
++        organization=org,
++        created_by=user,
++        title="Synthetic request",
++        status=status,
++        reference=f"SR-{User.objects.count()}-{org.pk}",
++    )
++
++
++def test_stage_must_match_status_and_move_is_atomic_audited(client, admin, support, bank_a, officer_a):
++    issue = make_issue(bank_a, officer_a)
++    client.force_login(admin)
++    created = client.post(
++        "/api/issues/stages/",
++        {"status": "SUBMITTED", "name": "Triage", "color": "#123456"},
++        content_type="application/json",
++    )
++    assert created.status_code == 201
++    stage = created.json()
++    mismatch = client.post(
++        f"/api/issues/{issue.pk}/stage/",
++        {"stage": stage["id"], "version": issue.version + 1},
++        content_type="application/json",
++    )
++    assert mismatch.status_code == 409
++    moved = client.post(
++        f"/api/issues/{issue.pk}/stage/",
++        {"stage": stage["id"], "version": issue.version},
++        content_type="application/json",
++    )
++    assert moved.status_code == 200
++    issue.refresh_from_db()
++    assert issue.stage_id == stage["id"]
++    assert issue.status == IssueStatus.SUBMITTED
++    assert issue.version == 2
++    assert IssueEvent.objects.filter(issue=issue, kind="STAGE_CHANGED").count() == 1
++    assert AuditRecord.objects.filter(
++        organization=bank_a, action="issue.stage_changed", payload__issue_id=issue.pk
++    ).exists()
++
++
++def test_stage_names_staff_only_and_stage_management_admin_only(
++    client, admin, support, officer_a, bank_a, bank_b, officer_b
++):
++    own = make_issue(bank_a, officer_a)
++    other = make_issue(bank_b, officer_b)
++    client.force_login(admin)
++    first = client.post(
++        "/api/issues/stages/",
++        {"status": "SUBMITTED", "name": "Review", "color": "#123456"},
++        content_type="application/json",
++    ).json()
++    client.force_login(support)
++    assert client.get("/api/issues/stages/").status_code == 200
++    assert client.post(
++        "/api/issues/stages/",
++        {"status": "SUBMITTED", "name": "Forbidden", "color": "#123456"},
++        content_type="application/json",
++    ).status_code == 403
++    assert client.post(
++        f"/api/issues/{own.pk}/stage/",
++        {"stage": first["id"], "version": own.version},
++        content_type="application/json",
++    ).status_code == 200
++    assert client.post(
++        f"/api/issues/{other.pk}/stage/",
++        {"stage": first["id"], "version": other.version},
++        content_type="application/json",
++    ).status_code == 404
++    client.force_login(officer_a)
++    assert client.get("/api/issues/stages/").status_code == 403
++    assert client.get("/api/issues/board/").status_code == 403
++
++
++def test_wrong_status_stage_rejected_and_transition_clears_stage(client, admin, bank_a, officer_a):
++    issue = make_issue(bank_a, officer_a)
++    client.force_login(admin)
++    stage = client.post(
++        "/api/issues/stages/",
++        {"status": "PENDING", "name": "Ready", "color": "#123456"},
++        content_type="application/json",
++    ).json()
++    response = client.post(
++        f"/api/issues/{issue.pk}/stage/",
++        {"stage": stage["id"], "version": issue.version},
++        content_type="application/json",
++    )
++    assert response.status_code == 400
++
++    issue.status = IssueStatus.PENDING
++    issue.version += 1
++    issue.save(update_fields=["status", "version"])
++    stage = client.post(
++        "/api/issues/stages/",
++        {"status": "PENDING", "name": "Ready", "color": "#123456"},
++        content_type="application/json",
++    ).json()
++    assert client.post(
++        f"/api/issues/{issue.pk}/stage/",
++        {"stage": stage["id"], "version": issue.version},
++        content_type="application/json",
++    ).status_code == 200
++    issue.refresh_from_db()
++    transitioned = client.post(
++        f"/api/issues/{issue.pk}/start/",
++        {"version": issue.version},
++        content_type="application/json",
++    )
++    assert transitioned.status_code == 200
++    issue.refresh_from_db()
++    assert issue.status == IssueStatus.IN_PROGRESS
++    assert issue.stage_id is None
++

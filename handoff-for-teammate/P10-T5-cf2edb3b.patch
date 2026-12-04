@@ -1,0 +1,1587 @@
+diff --git a/apps/web/src/api/generated/schema.d.ts b/apps/web/src/api/generated/schema.d.ts
+index d178320..01698f4 100644
+--- a/apps/web/src/api/generated/schema.d.ts
++++ b/apps/web/src/api/generated/schema.d.ts
+@@ -892,6 +892,38 @@ export interface paths {
+         patch?: never;
+         trace?: never;
+     };
++    "/api/issues/type-fields/": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get: operations["issues_type_fields_list"];
++        put?: never;
++        post: operations["issues_type_fields_create"];
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch?: never;
++        trace?: never;
++    };
++    "/api/issues/type-fields/{id}/": {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        get?: never;
++        put?: never;
++        post?: never;
++        delete?: never;
++        options?: never;
++        head?: never;
++        patch: operations["issues_type_fields_partial_update"];
++        trace?: never;
++    };
+     "/api/issues/workflow-settings/": {
+         parameters: {
+             query?: never;
+@@ -1445,6 +1477,7 @@ export interface components {
+             steps_to_reproduce?: string;
+             expected_result?: string;
+             actual_result?: string;
++            extra_fields?: unknown;
+             related_request?: number | null;
+             readonly related_request_reference: string | null;
+             readonly related_request_title: string | null;
+@@ -1642,6 +1675,15 @@ export interface components {
+         FeedbackResponse: {
+             recorded: boolean;
+         };
++        /**
++         * @description * `TEXT` - Text
++         *     * `TEXTAREA` - Text area
++         *     * `SELECT` - Select
++         *     * `DATE` - Date
++         *     * `NUMBER` - Number
++         * @enum {string}
++         */
++        FieldTypeEnum: "TEXT" | "TEXTAREA" | "SELECT" | "DATE" | "NUMBER";
+         ForgotPasswordRequest: {
+             /** Format: email */
+             email: string;
+@@ -1673,6 +1715,7 @@ export interface components {
+             steps_to_reproduce?: string;
+             expected_result?: string;
+             actual_result?: string;
++            extra_fields?: unknown;
+             related_request?: number | null;
+             readonly related_request_reference: string | null;
+             readonly related_request_title: string | null;
+@@ -1766,6 +1809,29 @@ export interface components {
+          * @enum {string}
+          */
+         IssueStatusEnum: "DRAFT" | "SUBMITTED" | "ACCEPTED" | "REJECTED" | "PENDING" | "IN_PROGRESS" | "AWAITING_VERIFICATION" | "VERIFIED" | "CLOSED";
++        IssueTypeField: {
++            readonly id: number;
++            request_type: components["schemas"]["RequestTypeEnum"];
++            key: string;
++            label: string;
++            help_text?: string;
++            field_type?: components["schemas"]["FieldTypeEnum"];
++            options?: string[];
++            required?: boolean;
++            order?: number;
++            is_active?: boolean;
++        };
++        IssueTypeFieldRequest: {
++            request_type: components["schemas"]["RequestTypeEnum"];
++            key: string;
++            label: string;
++            help_text?: string;
++            field_type?: components["schemas"]["FieldTypeEnum"];
++            options?: string[];
++            required?: boolean;
++            order?: number;
++            is_active?: boolean;
++        };
+         IssueWriteRequest: {
+             title?: string;
+             description?: string;
+@@ -1778,6 +1844,9 @@ export interface components {
+             steps_to_reproduce?: string;
+             expected_result?: string;
+             actual_result?: string;
++            extra_fields?: {
++                [key: string]: unknown;
++            };
+             related_request?: number | null;
+             recurring_of?: number | null;
+         };
+@@ -1909,6 +1978,9 @@ export interface components {
+             steps_to_reproduce?: string;
+             expected_result?: string;
+             actual_result?: string;
++            extra_fields?: {
++                [key: string]: unknown;
++            };
+             related_request?: number | null;
+             recurring_of?: number | null;
+             version?: number;
+@@ -1920,6 +1992,17 @@ export interface components {
+             position?: number;
+             is_active?: boolean;
+         };
++        PatchedIssueTypeFieldRequest: {
++            request_type?: components["schemas"]["RequestTypeEnum"];
++            key?: string;
++            label?: string;
++            help_text?: string;
++            field_type?: components["schemas"]["FieldTypeEnum"];
++            options?: string[];
++            required?: boolean;
++            order?: number;
++            is_active?: boolean;
++        };
+         PatchedLabelWriteRequest: {
+             name?: string;
+             description?: string;
+@@ -3834,6 +3917,79 @@ export interface operations {
+             };
+         };
+     };
++    issues_type_fields_list: {
++        parameters: {
++            query: {
++                request_type: string;
++            };
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody?: never;
++        responses: {
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["IssueTypeField"][];
++                };
++            };
++        };
++    };
++    issues_type_fields_create: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path?: never;
++            cookie?: never;
++        };
++        requestBody: {
++            content: {
++                "application/json": components["schemas"]["IssueTypeFieldRequest"];
++                "application/x-www-form-urlencoded": components["schemas"]["IssueTypeFieldRequest"];
++                "multipart/form-data": components["schemas"]["IssueTypeFieldRequest"];
++            };
++        };
++        responses: {
++            201: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["IssueTypeField"];
++                };
++            };
++        };
++    };
++    issues_type_fields_partial_update: {
++        parameters: {
++            query?: never;
++            header?: never;
++            path: {
++                id: number;
++            };
++            cookie?: never;
++        };
++        requestBody?: {
++            content: {
++                "application/json": components["schemas"]["PatchedIssueTypeFieldRequest"];
++                "application/x-www-form-urlencoded": components["schemas"]["PatchedIssueTypeFieldRequest"];
++                "multipart/form-data": components["schemas"]["PatchedIssueTypeFieldRequest"];
++            };
++        };
++        responses: {
++            200: {
++                headers: {
++                    [name: string]: unknown;
++                };
++                content: {
++                    "application/json": components["schemas"]["IssueTypeField"];
++                };
++            };
++        };
++    };
+     issues_workflow_settings_retrieve: {
+         parameters: {
+             query?: never;
+diff --git a/apps/web/src/app/App.tsx b/apps/web/src/app/App.tsx
+index 7a819ec..870feec 100644
+--- a/apps/web/src/app/App.tsx
++++ b/apps/web/src/app/App.tsx
+@@ -24,6 +24,7 @@ import { AdminFrame, WorkflowSettingsPage } from '../features/tenants/AdminFrame
+ import { UsersAdminPage } from '../features/tenants/UsersAdminPage';
+ import { LabelAdminPage } from '../features/tenants/LabelAdminPage';
+ import { IntelligenceAdminPage } from '../features/tenants/IntelligenceAdminPage';
++import { RequestFieldsAdminPage } from '../features/issues/RequestFieldsAdminPage';
+ import { Shell } from './Shell';
+ 
+ function Guarded({ user, children }: { user: PortalUser | null | undefined; children: (u: PortalUser) => ReactNode }) {
+@@ -64,6 +65,7 @@ export function App() {
+       <Route path="/my-work" element={page(u => <IssueListPage me={u} mode="mine" />)} />
+       <Route path="/board" element={page(u => <RequestBoardPage me={u} />)} />
+       <Route path="/admin/stages" element={page(() => <AdminFrame><StagesAdminPage /></AdminFrame>)} />
++      <Route path="/admin/request-fields" element={page(() => <AdminFrame><RequestFieldsAdminPage /></AdminFrame>)} />
+       <Route path="/tasks" element={page(u => <TasksPage me={u} />)} />
+       <Route path="/reports" element={page(u => <ReportsPage me={u} />)} />
+       <Route path="/analytics" element={page(u => <AnalyticsPage me={u} />)} />
+diff --git a/apps/web/src/features/auth/nav.ts b/apps/web/src/features/auth/nav.ts
+index 4e72325..b25819a 100644
+--- a/apps/web/src/features/auth/nav.ts
++++ b/apps/web/src/features/auth/nav.ts
+@@ -22,6 +22,7 @@ export function navFor(user: RoleHolder): NavItem[] {
+       { to: '/analytics', label: 'Analytics' },
+     ];
+     if (hasRole(user, 'DATASOFT_ADMIN')) items.push({ to: '/admin', label: 'Admin' });
++    if (hasRole(user, 'DATASOFT_ADMIN')) items.push({ to: '/admin/request-fields', label: 'Request type fields' });
+     return items;
+   }
+   const items: NavItem[] = [
+diff --git a/apps/web/src/features/issues/IssueDetailPage.tsx b/apps/web/src/features/issues/IssueDetailPage.tsx
+index 97308e9..cb0b91d 100644
+--- a/apps/web/src/features/issues/IssueDetailPage.tsx
++++ b/apps/web/src/features/issues/IssueDetailPage.tsx
+@@ -39,12 +39,33 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
+ 
+ function Details({ row }: { row: Issue }) {
+   const colors = useDisplayColors();
++  const typeFields = useQuery({
++    queryKey: ['issue-type-fields', row.request_type],
++    enabled: Boolean(row.request_type),
++    queryFn: async () => {
++      const { data, error } = await api.GET('/api/issues/type-fields/', {
++        params: { query: { request_type: row.request_type ?? 'SUPPORT' } },
++      });
++      if (!data) throw new Error(errorMessage(error));
++      return data;
++    },
++  });
++  const extraFields = row.extra_fields && typeof row.extra_fields === 'object' && !Array.isArray(row.extra_fields)
++    ? row.extra_fields as Record<string, unknown>
++    : {};
+   return (
+     <section className="card stack" aria-label="Details">
+       <h3>Details</h3>
+       <p className="prewrap">{row.description || 'No description yet.'}</p>
+       {row.confirmed_label && <p><strong>Confirmed label:</strong> <ColorChip color={colors.data?.labels[String(row.confirmed_label.id)]}>{row.confirmed_label.name}</ColorChip></p>}
+-      {row.request_type === 'BUG' && (
++      {Object.keys(extraFields).length > 0 && (
++        <Facts>
++          {Object.entries(extraFields).map(([key, value]) => (
++            <Fact key={key} label={typeFields.data?.find(field => field.key === key)?.label ?? key.replaceAll('_', ' ')}>{String(value ?? '—')}</Fact>
++          ))}
++        </Facts>
++      )}
++      {row.request_type === 'BUG' && !extraFields.steps_to_reproduce && (
+         <Facts>
+           <Fact label="Environment">{row.environment || '—'}</Fact>
+           <Fact label="Steps to reproduce">{row.steps_to_reproduce || '—'}</Fact>
+diff --git a/apps/web/src/features/issues/IssueDraftPage.tsx b/apps/web/src/features/issues/IssueDraftPage.tsx
+index 7525d54..0a8d6bb 100644
+--- a/apps/web/src/features/issues/IssueDraftPage.tsx
++++ b/apps/web/src/features/issues/IssueDraftPage.tsx
+@@ -22,6 +22,7 @@ import {
+   type DraftErrors,
+ } from './draftForm';
+ import { ISSUE_KEY, useIssue, useIssues, useProducts } from './hooks';
++import { missingRequiredTypeFields } from './typeFields';
+ import { IssuePreviewDialog } from './IssuePreviewDialog';
+ import {
+   ATTACHMENT_ACCEPT,
+@@ -96,11 +97,22 @@ function DraftForm({ existing }: { existing?: Issue }) {
+   const navigate = useNavigate();
+   const qc = useQueryClient();
+   const products = useProducts();
++  const [draft, setDraft] = useState<Draft>(() => (existing ? draftFromIssue(existing) : blankDraft()));
++  const typeFields = useQuery({
++    queryKey: ['issue-type-fields', draft.request_type],
++    queryFn: async () => {
++      const { data, error } = await api.GET('/api/issues/type-fields/', {
++        params: { query: { request_type: draft.request_type ?? 'SUPPORT' } },
++      });
++      if (!data) throw new Error(errorMessage(error));
++      return data;
++    },
++  });
+   const related = useIssues({ status: 'SUBMITTED' });
+   const recurring = useIssues({ status: 'CLOSED' });
+-  const [draft, setDraft] = useState<Draft>(() => (existing ? draftFromIssue(existing) : blankDraft()));
+   const [stored, setStored] = useState<Stored | null>(existing ? { id: existing.id, version: existing.version ?? 1 } : null);
+   const [errors, setErrors] = useState<DraftErrors>({});
++  const [dynamicErrors, setDynamicErrors] = useState<Record<string, string>>({});
+   const [attachments, setAttachments] = useState<QueuedFile[]>([]);
+   const [suggestionInput, setSuggestionInput] = useState({ title: '', description: '', product: null as number | null, module: null as number | null });
+   const [selectedLabel, setSelectedLabel] = useState<{ id: number; name: string } | null>(null);
+@@ -188,16 +200,25 @@ function DraftForm({ existing }: { existing?: Issue }) {
+   };
+ 
+   const persist = async (): Promise<Stored> => {
++    const legacyEvidence = draft.request_type === 'BUG'
++      ? {
++          environment: String(draft.extra_fields?.environment ?? draft.environment ?? ''),
++          steps_to_reproduce: String(draft.extra_fields?.steps_to_reproduce ?? draft.steps_to_reproduce ?? ''),
++          expected_result: String(draft.extra_fields?.expected_result ?? draft.expected_result ?? ''),
++          actual_result: String(draft.extra_fields?.actual_result ?? draft.actual_result ?? ''),
++        }
++      : {};
++    const body = { ...draft, ...legacyEvidence };
+     if (stored) {
+       const { data, error, response } = await api.PATCH('/api/issues/{id}/', {
+         params: { path: { id: stored.id } },
+-        body: { ...draft, version: stored.version },
++        body: { ...body, version: stored.version },
+       });
+       if (response.status === 409) throw new Error('This request was changed by someone else — reload.');
+       if (!data) throw serverError(error);
+       return { id: data.id, version: data.version ?? 1 };
+     }
+-    const { data, error } = await api.POST('/api/issues/', { body: draft });
++    const { data, error } = await api.POST('/api/issues/', { body });
+     if (!data) throw serverError(error);
+     return { id: data.id, version: data.version ?? 1 };
+   };
+@@ -252,12 +273,28 @@ function DraftForm({ existing }: { existing?: Issue }) {
+   const run = (event: FormEvent | null, mode: 'save' | 'submit') => {
+     event?.preventDefault();
+     const found = validateDraft(draft, mode);
++    const dynamic = mode === 'submit'
++      ? Object.fromEntries(
++          missingRequiredTypeFields(typeFields.data ?? [], draft.extra_fields ?? {}).map(key => [key, 'This field is required.']),
++        )
++      : {};
++    if (mode === 'submit' && typeFields.data) {
++      for (const key of ['environment', 'steps_to_reproduce', 'expected_result', 'actual_result'] as const) {
++        delete found[key];
++      }
++    }
+     setErrors(found);
+-    if (hasErrors(found)) return;
++    setDynamicErrors(dynamic);
++    if (hasErrors(found) || Object.keys(dynamic).length > 0) return;
+     save.mutate(mode === 'submit');
+   };
+ 
+   const required = new Set<keyof Draft>(requiredFields(draft.request_type));
++  if (typeFields.data) {
++    for (const key of ['environment', 'steps_to_reproduce', 'expected_result', 'actual_result'] as const) {
++      required.delete(key);
++    }
++  }
+   const selected = (products.data ?? []).find((p: Product) => p.id === draft.product);
+   const field = (name: keyof Draft, label: string) => ({
+     name,
+@@ -292,6 +329,54 @@ function DraftForm({ existing }: { existing?: Issue }) {
+           />
+         </Field>
+         <Field {...field('description', 'Description')}>{text('description', 4)}</Field>
++        {typeFields.isPending && <p className="muted small" aria-live="polite">Loading request fields…</p>}
++        {typeFields.isError && <p className="alert error small" role="alert">Request fields could not be loaded. Existing fields remain available.</p>}
++        {typeFields.data && typeFields.data.length > 0 && (
++          <fieldset className="stack">
++            <legend>{draft.request_type === 'BUG' ? 'Bug details' : 'Request details'}</legend>
++            {typeFields.data.map(definition => {
++              const value = draft.extra_fields?.[definition.key];
++              const id = `draft-extra-${definition.key}`;
++              const error = dynamicErrors[definition.key];
++              const accessibility = {
++                'aria-invalid': error ? true : undefined,
++                'aria-describedby': error ? `${id}-error` : undefined,
++              };
++              const change = (next: string) => {
++                set('extra_fields', { ...(draft.extra_fields ?? {}), [definition.key]: next });
++                setDynamicErrors(current => {
++                  const updated = { ...current };
++                  delete updated[definition.key];
++                  return updated;
++                });
++              };
++              return (
++                <div className={error ? 'field has-error' : 'field'} key={definition.id}>
++                  <label htmlFor={id}>{definition.label}{definition.required && <span className="req" aria-hidden="true">{' *'}</span>}{definition.required && <span className="sr-only"> (required)</span>}</label>
++                  {definition.field_type === 'SELECT' ? (
++                    <select id={id} {...accessibility} value={String(value ?? '')} onChange={event => change(event.target.value)}>
++                      <option value="">Select an option</option>
++                      {(definition.options ?? []).map(option => <option key={option} value={option}>{option}</option>)}
++                    </select>
++                  ) : definition.field_type === 'TEXTAREA' ? (
++                    <textarea id={id} {...accessibility} rows={3} maxLength={20000} value={String(value ?? '')} onChange={event => change(event.target.value)} />
++                  ) : (
++                    <input
++                      id={id}
++                      {...accessibility}
++                      type={definition.field_type === 'DATE' ? 'date' : definition.field_type === 'NUMBER' ? 'number' : 'text'}
++                      maxLength={definition.field_type === 'TEXT' ? 20000 : undefined}
++                      value={String(value ?? '')}
++                      onChange={event => change(event.target.value)}
++                    />
++                  )}
++                  {definition.help_text && <small className="muted">{definition.help_text}</small>}
++                  {error && <span className="field-error" id={`${id}-error`} role="alert">{error}</span>}
++                </div>
++              );
++            })}
++          </fieldset>
++        )}
+         <Field {...field('acceptance_criteria', 'Acceptance criteria')}>
+           <textarea
+             id="draft-acceptance_criteria"
+@@ -378,7 +463,11 @@ function DraftForm({ existing }: { existing?: Issue }) {
+               id="draft-request_type"
+               {...fieldAccessibility('request_type', errors.request_type)}
+               value={draft.request_type ?? ''}
+-              onChange={e => set('request_type', e.target.value as Draft['request_type'])}
++              onChange={e => {
++                set('request_type', e.target.value as Draft['request_type']);
++                set('extra_fields', {});
++                setDynamicErrors({});
++              }}
+             >
+               {TYPE_CODES.map(x => (
+                 <option key={x} value={x}>
+@@ -469,7 +558,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
+             ))}
+           </select>
+         </Field>
+-        {draft.request_type === 'BUG' && (
++        {draft.request_type === 'BUG' && !typeFields.data && (
+           <fieldset className="bug-evidence">
+             <legend>Bug evidence</legend>
+             <Field {...field('environment', 'Environment')}>{text('environment', 2)}</Field>
+diff --git a/apps/web/src/features/issues/RequestFieldsAdminPage.tsx b/apps/web/src/features/issues/RequestFieldsAdminPage.tsx
+new file mode 100644
+index 0000000..5117b80
+--- /dev/null
++++ b/apps/web/src/features/issues/RequestFieldsAdminPage.tsx
+@@ -0,0 +1,130 @@
++import { useState, type FormEvent } from 'react';
++import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
++import { api } from '../../api/client';
++import type { components } from '../../api/generated/schema';
++import { errorMessage } from '../auth/hooks';
++import { PageHeader } from '../ui/PageHeader';
++
++type Field = components['schemas']['IssueTypeField'];
++type RequestType = Field['request_type'];
++const KEY = ['admin', 'request-fields'] as const;
++
++export function RequestFieldsAdminPage() {
++  const qc = useQueryClient();
++  const [requestType, setRequestType] = useState<RequestType>('BUG');
++  const [key, setKey] = useState('');
++  const [label, setLabel] = useState('');
++  const [helpText, setHelpText] = useState('');
++  const [fieldType, setFieldType] = useState<Field['field_type']>('TEXT');
++  const [options, setOptions] = useState('');
++  const [required, setRequired] = useState(false);
++  const [message, setMessage] = useState('');
++  const [editingId, setEditingId] = useState<number | null>(null);
++  const fields = useQuery({
++    queryKey: [...KEY, requestType],
++    queryFn: async () => {
++      const { data, error } = await api.GET('/api/issues/type-fields/', {
++        params: { query: { request_type: requestType ?? 'BUG' } },
++      });
++      if (!data) throw new Error(errorMessage(error));
++      return data;
++    },
++  });
++  const create = useMutation({
++    mutationFn: async () => {
++      const { data, error } = await api.POST('/api/issues/type-fields/', {
++        body: {
++          request_type: requestType,
++          key,
++          label,
++          help_text: helpText,
++          field_type: fieldType,
++          options: fieldType === 'SELECT' ? options.split('\n').map(item => item.trim()).filter(Boolean) : [],
++          required,
++          order: (fields.data?.length ?? 0) + 1,
++          is_active: true,
++        },
++      });
++      if (!data) throw new Error(errorMessage(error));
++    },
++    onSuccess: () => {
++      resetForm();
++      setMessage(editingId === null ? 'Field added.' : 'Field updated.');
++      qc.invalidateQueries({ queryKey: KEY });
++    },
++  });
++  const update = useMutation({
++    mutationFn: async ({ id, patch }: { id: number; patch: components['schemas']['PatchedIssueTypeFieldRequest'] }) => {
++      const { data, error } = await api.PATCH('/api/issues/type-fields/{id}/', {
++        params: { path: { id } }, body: patch,
++      });
++      if (!data) throw new Error(errorMessage(error));
++    },
++    onSuccess: () => {
++      resetForm();
++      setMessage('Field updated.');
++      qc.invalidateQueries({ queryKey: KEY });
++    },
++  });
++
++  function resetForm() {
++    setEditingId(null); setKey(''); setLabel(''); setHelpText('');
++    setOptions(''); setRequired(false); setFieldType('TEXT');
++  }
++
++  function edit(field: Field) {
++    setEditingId(field.id); setKey(field.key); setLabel(field.label);
++    setHelpText(field.help_text ?? ''); setFieldType(field.field_type ?? 'TEXT');
++    setOptions((field.options ?? []).join('\n')); setRequired(field.required ?? false);
++    setMessage('');
++  }
++
++  return (
++    <section className="stack">
++      <PageHeader title="Request type fields" subtitle="Configure the details requested for bugs and change requests." />
++      <label>Request type
++        <select disabled={editingId !== null} value={requestType} onChange={event => setRequestType(event.target.value as RequestType)}>
++          <option value="BUG">Bug</option><option value="CHANGE">Change</option>
++          <option value="FEATURE">Feature</option><option value="SUPPORT">Support</option>
++        </select>
++      </label>
++      <form className="card form-grid" onSubmit={(event: FormEvent) => {
++        event.preventDefault(); setMessage('');
++        if (editingId !== null) {
++          update.mutate({ id: editingId, patch: {
++            label, help_text: helpText, field_type: fieldType,
++            options: fieldType === 'SELECT' ? options.split('\n').map(item => item.trim()).filter(Boolean) : [],
++            required,
++          } });
++        } else create.mutate();
++      }}>
++        <h2>{editingId === null ? 'Add a field' : 'Edit field'}</h2>
++        <label>Key<input disabled={editingId !== null} value={key} onChange={event => setKey(event.target.value)} required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={64} /></label>
++        <label>Label<input value={label} onChange={event => setLabel(event.target.value)} required maxLength={100} /></label>
++        <label>Help text<input value={helpText} onChange={event => setHelpText(event.target.value)} maxLength={300} /></label>
++        <label>Input type<select value={fieldType} onChange={event => setFieldType(event.target.value as Field['field_type'])}>
++          <option value="TEXT">Text</option><option value="TEXTAREA">Text area</option><option value="SELECT">Select</option><option value="DATE">Date</option><option value="NUMBER">Number</option>
++        </select></label>
++        {fieldType === 'SELECT' && <label>Options (one per line)<textarea value={options} onChange={event => setOptions(event.target.value)} required rows={4} /></label>}
++        <label className="inline-check"><input type="checkbox" checked={required} onChange={event => setRequired(event.target.checked)} /> Required before submission</label>
++        {create.isError && <p className="alert error" role="alert">{create.error.message}</p>}
++        {update.isError && <p className="alert error" role="alert">{update.error.message}</p>}
++        {message && <p className="alert info" role="status">{message}</p>}
++        <button className="btn primary" disabled={create.isPending || update.isPending}>{editingId === null ? 'Add field' : 'Save field'}</button>
++        {editingId !== null && <button type="button" className="btn" onClick={resetForm}>Cancel edit</button>}
++      </form>
++      {fields.isError && <p className="alert error" role="alert">{fields.error.message}</p>}
++      <div className="card table-wrap"><table><thead><tr><th>Field</th><th>Type</th><th>Required</th><th>Status</th><th /></tr></thead>
++        <tbody>{(fields.data ?? []).map(field => <tr key={field.id}>
++          <td><strong>{field.label}</strong><div className="muted small">{field.key}{field.help_text ? ` · ${field.help_text}` : ''}</div></td>
++          <td>{field.field_type ?? 'TEXT'}{(field.options ?? []).length ? `: ${(field.options ?? []).join(', ')}` : ''}</td>
++          <td>{field.required ? 'Yes' : 'No'}</td><td>{field.is_active ? 'Active' : 'Inactive'}</td>
++          <td className="actions">
++            <button type="button" className="btn small" onClick={() => edit(field)}>Edit</button>
++            <button type="button" className="btn small" disabled={update.isPending} onClick={() => update.mutate({ id: field.id, patch: { is_active: false } })}>Deactivate</button>
++          </td>
++        </tr>)}</tbody>
++      </table></div>
++    </section>
++  );
++}
+diff --git a/apps/web/src/features/issues/draftForm.ts b/apps/web/src/features/issues/draftForm.ts
+index 0b1009b..e7a6667 100644
+--- a/apps/web/src/features/issues/draftForm.ts
++++ b/apps/web/src/features/issues/draftForm.ts
+@@ -4,6 +4,11 @@ export type Draft = components['schemas']['IssueWriteRequest'];
+ type Issue = components['schemas']['Issue'];
+ export type DraftErrors = Partial<Record<keyof Draft, string>>;
+ 
++const extraFieldsFrom = (value: unknown): Record<string, unknown> =>
++  value && typeof value === 'object' && !Array.isArray(value)
++    ? value as Record<string, unknown>
++    : {};
++
+ export const blankDraft = (): Draft => ({
+   title: '',
+   description: '',
+@@ -16,17 +21,30 @@ export const blankDraft = (): Draft => ({
+   steps_to_reproduce: '',
+   expected_result: '',
+   actual_result: '',
++  extra_fields: {},
+   related_request: null,
+   recurring_of: null,
+ });
+ 
+ /** Initial form values: blank for a new request, the stored values when editing. */
+ export function draftFromIssue(row: Issue): Draft {
++  const requestType = row.request_type || 'SUPPORT';
++  const extraFields = extraFieldsFrom(row.extra_fields);
++  if (requestType === 'BUG') {
++    for (const [key, value] of Object.entries({
++      environment: row.environment,
++      steps_to_reproduce: row.steps_to_reproduce,
++      expected_result: row.expected_result,
++      actual_result: row.actual_result,
++    })) {
++      if (extraFields[key] === undefined && value) extraFields[key] = value;
++    }
++  }
+   return {
+     title: row.title,
+     description: row.description,
+     acceptance_criteria: row.acceptance_criteria ?? '',
+-    request_type: row.request_type || 'SUPPORT',
++    request_type: requestType,
+     product: row.product,
+     module: row.module,
+     priority: row.priority || 'MEDIUM',
+@@ -34,6 +52,7 @@ export function draftFromIssue(row: Issue): Draft {
+     steps_to_reproduce: row.steps_to_reproduce,
+     expected_result: row.expected_result,
+     actual_result: row.actual_result,
++    extra_fields: extraFields,
+     related_request: row.related_request,
+     recurring_of: row.recurring_of,
+   };
+diff --git a/apps/web/src/features/issues/typeFields.test.ts b/apps/web/src/features/issues/typeFields.test.ts
+new file mode 100644
+index 0000000..96a4788
+--- /dev/null
++++ b/apps/web/src/features/issues/typeFields.test.ts
+@@ -0,0 +1,16 @@
++import { describe, expect, it } from 'vitest';
++import { missingRequiredTypeFields } from './typeFields';
++
++describe('request-type-specific fields', () => {
++  it('reports required values independently for the selected request type', () => {
++    const fields = [
++      { key: 'business_justification', required: true },
++      { key: 'desired_date', required: false },
++    ];
++    expect(missingRequiredTypeFields(fields, {})).toEqual(['business_justification']);
++    expect(missingRequiredTypeFields(fields, { business_justification: '  ' })).toEqual([
++      'business_justification',
++    ]);
++    expect(missingRequiredTypeFields(fields, { business_justification: 'Synthetic benefit' })).toEqual([]);
++  });
++});
+diff --git a/apps/web/src/features/issues/typeFields.ts b/apps/web/src/features/issues/typeFields.ts
+new file mode 100644
+index 0000000..9b71502
+--- /dev/null
++++ b/apps/web/src/features/issues/typeFields.ts
+@@ -0,0 +1,14 @@
++export type RequiredTypeField = { key: string; required?: boolean };
++
++export function missingRequiredTypeFields(
++  fields: readonly RequiredTypeField[],
++  values: Record<string, unknown>,
++): string[] {
++  return fields
++    .filter(field => field.required === true)
++    .filter(field => {
++      const value = values[field.key];
++      return value === null || value === undefined || String(value).trim() === '';
++    })
++    .map(field => field.key);
++}
+diff --git a/contracts/openapi.yaml b/contracts/openapi.yaml
+index 9497a66..4748c92 100644
+--- a/contracts/openapi.yaml
++++ b/contracts/openapi.yaml
+@@ -1738,6 +1738,84 @@ paths:
+               schema:
+                 $ref: '#/components/schemas/MaskPreviewResponse'
+           description: ''
++  /api/issues/type-fields/:
++    get:
++      operationId: issues_type_fields_list
++      parameters:
++      - in: query
++        name: request_type
++        schema:
++          type: string
++        required: true
++      tags:
++      - issues
++      security:
++      - cookieAuth: []
++      responses:
++        '200':
++          content:
++            application/json:
++              schema:
++                type: array
++                items:
++                  $ref: '#/components/schemas/IssueTypeField'
++          description: ''
++    post:
++      operationId: issues_type_fields_create
++      tags:
++      - issues
++      requestBody:
++        content:
++          application/json:
++            schema:
++              $ref: '#/components/schemas/IssueTypeFieldRequest'
++          application/x-www-form-urlencoded:
++            schema:
++              $ref: '#/components/schemas/IssueTypeFieldRequest'
++          multipart/form-data:
++            schema:
++              $ref: '#/components/schemas/IssueTypeFieldRequest'
++        required: true
++      security:
++      - cookieAuth: []
++      responses:
++        '201':
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/IssueTypeField'
++          description: ''
++  /api/issues/type-fields/{id}/:
++    patch:
++      operationId: issues_type_fields_partial_update
++      parameters:
++      - in: path
++        name: id
++        schema:
++          type: integer
++        required: true
++      tags:
++      - issues
++      requestBody:
++        content:
++          application/json:
++            schema:
++              $ref: '#/components/schemas/PatchedIssueTypeFieldRequest'
++          application/x-www-form-urlencoded:
++            schema:
++              $ref: '#/components/schemas/PatchedIssueTypeFieldRequest'
++          multipart/form-data:
++            schema:
++              $ref: '#/components/schemas/PatchedIssueTypeFieldRequest'
++      security:
++      - cookieAuth: []
++      responses:
++        '200':
++          content:
++            application/json:
++              schema:
++                $ref: '#/components/schemas/IssueTypeField'
++          description: ''
+   /api/issues/workflow-settings/:
+     get:
+       operationId: issues_workflow_settings_retrieve
+@@ -2819,6 +2897,7 @@ components:
+           type: string
+         actual_result:
+           type: string
++        extra_fields: {}
+         related_request:
+           type: integer
+           nullable: true
+@@ -3352,6 +3431,20 @@ components:
+           type: boolean
+       required:
+       - recorded
++    FieldTypeEnum:
++      enum:
++      - TEXT
++      - TEXTAREA
++      - SELECT
++      - DATE
++      - NUMBER
++      type: string
++      description: |-
++        * `TEXT` - Text
++        * `TEXTAREA` - Text area
++        * `SELECT` - Select
++        * `DATE` - Date
++        * `NUMBER` - Number
+     ForgotPasswordRequest:
+       type: object
+       properties:
+@@ -3428,6 +3521,7 @@ components:
+           type: string
+         actual_result:
+           type: string
++        extra_fields: {}
+         related_request:
+           type: integer
+           nullable: true
+@@ -3703,6 +3797,81 @@ components:
+         * `AWAITING_VERIFICATION` - Awaiting client verification
+         * `VERIFIED` - Verified
+         * `CLOSED` - Closed
++    IssueTypeField:
++      type: object
++      properties:
++        id:
++          type: integer
++          readOnly: true
++        request_type:
++          $ref: '#/components/schemas/RequestTypeEnum'
++        key:
++          type: string
++          maxLength: 64
++          pattern: ^[-a-zA-Z0-9_]+$
++        label:
++          type: string
++          maxLength: 100
++        help_text:
++          type: string
++          maxLength: 300
++        field_type:
++          $ref: '#/components/schemas/FieldTypeEnum'
++        options:
++          type: array
++          items:
++            type: string
++            maxLength: 100
++        required:
++          type: boolean
++        order:
++          type: integer
++          maximum: 32767
++          minimum: 0
++        is_active:
++          type: boolean
++      required:
++      - id
++      - key
++      - label
++      - request_type
++    IssueTypeFieldRequest:
++      type: object
++      properties:
++        request_type:
++          $ref: '#/components/schemas/RequestTypeEnum'
++        key:
++          type: string
++          minLength: 1
++          maxLength: 64
++          pattern: ^[-a-zA-Z0-9_]+$
++        label:
++          type: string
++          minLength: 1
++          maxLength: 100
++        help_text:
++          type: string
++          maxLength: 300
++        field_type:
++          $ref: '#/components/schemas/FieldTypeEnum'
++        options:
++          type: array
++          items:
++            type: string
++            minLength: 1
++            maxLength: 100
++        required:
++          type: boolean
++        order:
++          type: integer
++          maximum: 32767
++          minimum: 0
++        is_active:
++          type: boolean
++      required:
++      - key
++      - label
++      - request_type
+     IssueWriteRequest:
+       type: object
+       properties:
+@@ -3732,6 +3901,9 @@ components:
+           type: string
+         actual_result:
+           type: string
++        extra_fields:
++          type: object
++          additionalProperties: {}
+         related_request:
+           type: integer
+           minimum: 1
+@@ -4120,6 +4292,9 @@ components:
+           type: string
+         actual_result:
+           type: string
++        extra_fields:
++          type: object
++          additionalProperties: {}
+         related_request:
+           type: integer
+           minimum: 1
+@@ -4150,6 +4325,39 @@ components:
+           minimum: 0
+         is_active:
+           type: boolean
++    PatchedIssueTypeFieldRequest:
++      type: object
++      properties:
++        request_type:
++          $ref: '#/components/schemas/RequestTypeEnum'
++        key:
++          type: string
++          minLength: 1
++          maxLength: 64
++          pattern: ^[-a-zA-Z0-9_]+$
++        label:
++          type: string
++          minLength: 1
++          maxLength: 100
++        help_text:
++          type: string
++          maxLength: 300
++        field_type:
++          $ref: '#/components/schemas/FieldTypeEnum'
++        options:
++          type: array
++          items:
++            type: string
++            minLength: 1
++            maxLength: 100
++        required:
++          type: boolean
++        order:
++          type: integer
++          maximum: 32767
++          minimum: 0
++        is_active:
++          type: boolean
+     PatchedLabelWriteRequest:
+       type: object
+       properties:
+diff --git a/services/api/domains/issues/api.py b/services/api/domains/issues/api.py
+index fbcc727..81ae4b8 100644
+--- a/services/api/domains/issues/api.py
++++ b/services/api/domains/issues/api.py
+@@ -3,6 +3,7 @@ import re
+ from django.contrib.auth.models import User
+ from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+ from django.core.exceptions import ValidationError as DjangoValidationError
++from django.db import transaction
+ from django.db.models import F, Q
+ from django.utils import timezone
+ from drf_spectacular.utils import OpenApiParameter, extend_schema
+@@ -29,6 +30,7 @@ from .models import (
+     IssueEvent,
+     IssueOriginalText,
+     IssueStatus,
++    IssueTypeField,
+     MaskingPattern,
+     Priority,
+     RequestType,
+@@ -113,6 +115,111 @@ class MaskingPatternSerializer(serializers.ModelSerializer):
+         return attrs
+ 
+ 
++class IssueTypeFieldSerializer(serializers.ModelSerializer):
++    options = serializers.ListField(
++        child=serializers.CharField(max_length=100), required=False, default=list
++    )
++
++    class Meta:
++        model = IssueTypeField
++        fields = (
++            "id",
++            "request_type",
++            "key",
++            "label",
++            "help_text",
++            "field_type",
++            "options",
++            "required",
++            "order",
++            "is_active",
++        )
++        read_only_fields = ("id",)
++
++    def validate(self, attrs):
++        request_type = attrs.get("request_type", getattr(self.instance, "request_type", None))
++        key = attrs.get("key", getattr(self.instance, "key", None))
++        duplicates = IssueTypeField.objects.filter(request_type=request_type, key=key)
++        if self.instance is not None:
++            duplicates = duplicates.exclude(pk=self.instance.pk)
++        if duplicates.exists():
++            raise serializers.ValidationError(
++                {"key": "This key already exists for that request type."}
++            )
++        field_type = attrs.get("field_type", getattr(self.instance, "field_type", "TEXT"))
++        options = attrs.get("options", getattr(self.instance, "options", []))
++        if field_type == IssueTypeField.FieldType.SELECT:
++            if (
++                not isinstance(options, list)
++                or not options
++                or not all(isinstance(option, str) and option.strip() for option in options)
++            ):
++                raise serializers.ValidationError({"options": "Select fields need text options."})
++        elif options:
++            raise serializers.ValidationError({"options": "Only select fields may define options."})
++        return attrs
++
++
++class IssueTypeFieldsView(APIView):
++    @extend_schema(
++        parameters=[OpenApiParameter("request_type", str, required=True)],
++        responses=IssueTypeFieldSerializer(many=True),
++        tags=["issues"],
++    )
++    def get(self, request):
++        request_type = request.query_params.get("request_type")
++        if request_type not in RequestType.values:
++            raise ValidationError({"request_type": "A valid request_type is required."})
++        fields = IssueTypeField.objects.filter(request_type=request_type, is_active=True)
++        return Response(IssueTypeFieldSerializer(fields, many=True).data)
++
++    @extend_schema(
++        request=IssueTypeFieldSerializer,
++        responses={201: IssueTypeFieldSerializer},
++        tags=["issues"],
++    )
++    def post(self, request):
++        if not is_datasoft_admin(request.user):
++            raise PermissionDenied("DataSoft Administrator role required.")
++        data = IssueTypeFieldSerializer(data=request.data)
++        data.is_valid(raise_exception=True)
++        with transaction.atomic():
++            item = data.save()
++            append_record(
++                organization=portal_organization(request.user),
++                actor=request.user,
++                action="issue.type_field_created",
++                payload={"field_id": item.pk, "request_type": item.request_type, "key": item.key},
++            )
++        return Response(IssueTypeFieldSerializer(item).data, status=status.HTTP_201_CREATED)
++
++
++class IssueTypeFieldDetailView(APIView):
++    @extend_schema(
++        request=IssueTypeFieldSerializer,
++        responses=IssueTypeFieldSerializer,
++        tags=["issues"],
++    )
++    def patch(self, request, id):
++        if not is_datasoft_admin(request.user):
++            raise PermissionDenied("DataSoft Administrator role required.")
++        item = IssueTypeField.objects.filter(pk=id).first()
++        if item is None:
++            return Response(status=status.HTTP_404_NOT_FOUND)
++        data = IssueTypeFieldSerializer(item, data=request.data, partial=True)
++        data.is_valid(raise_exception=True)
++        before = {"label": item.label, "required": item.required, "is_active": item.is_active}
++        with transaction.atomic():
++            item = data.save()
++            append_record(
++                organization=portal_organization(request.user),
++                actor=request.user,
++                action="issue.type_field_updated",
++                payload={"field_id": item.pk, "before": before, "after": data.validated_data},
++            )
++        return Response(IssueTypeFieldSerializer(item).data)
++
++
+ class MaskingPatternsView(APIView):
+     @extend_schema(responses=MaskingPatternSerializer(many=True), tags=["privacy"])
+     def get(self, request):
+diff --git a/services/api/domains/issues/migrations/0010_issue_type_fields.py b/services/api/domains/issues/migrations/0010_issue_type_fields.py
+new file mode 100644
+index 0000000..18aa165
+--- /dev/null
++++ b/services/api/domains/issues/migrations/0010_issue_type_fields.py
+@@ -0,0 +1,109 @@
++from django.db import migrations, models
++
++
++def seed_type_fields(apps, schema_editor):
++    IssueTypeField = apps.get_model("issues", "IssueTypeField")
++    fields = [
++        ("BUG", "steps_to_reproduce", "Steps to reproduce", "TEXTAREA", True, [], ""),
++        ("BUG", "expected_result", "Expected result", "TEXTAREA", True, [], ""),
++        ("BUG", "actual_result", "Actual result", "TEXTAREA", True, [], ""),
++        ("BUG", "environment", "Environment", "SELECT", True, ["Production", "UAT", "Test"], ""),
++        ("BUG", "first_seen", "First seen", "DATE", False, [], ""),
++        (
++            "CHANGE",
++            "business_justification",
++            "Business justification",
++            "TEXTAREA",
++            True,
++            [],
++            "Why is this change needed?",
++        ),
++        ("CHANGE", "desired_date", "Desired date", "DATE", False, [], ""),
++        ("CHANGE", "impact", "Impact", "SELECT", False, ["Low", "Medium", "High"], ""),
++    ]
++    for order, (
++        request_type,
++        key,
++        label,
++        field_type,
++        required,
++        options,
++        help_text,
++    ) in enumerate(fields):
++        IssueTypeField.objects.create(
++            request_type=request_type,
++            key=key,
++            label=label,
++            field_type=field_type,
++            required=required,
++            options=options,
++            help_text=help_text,
++            order=order,
++        )
++
++
++class Migration(migrations.Migration):
++    dependencies = [("issues", "0009_issue_stage")]
++
++    operations = [
++        migrations.CreateModel(
++            name="IssueTypeField",
++            fields=[
++                (
++                    "id",
++                    models.BigAutoField(
++                        auto_created=True,
++                        primary_key=True,
++                        serialize=False,
++                        verbose_name="ID",
++                    ),
++                ),
++                (
++                    "request_type",
++                    models.CharField(
++                        choices=[
++                            ("BUG", "Bug"),
++                            ("CHANGE", "Change"),
++                            ("FEATURE", "Feature"),
++                            ("SUPPORT", "Support"),
++                        ],
++                        max_length=10,
++                    ),
++                ),
++                ("key", models.SlugField(max_length=64)),
++                ("label", models.CharField(max_length=100)),
++                ("help_text", models.CharField(blank=True, max_length=300)),
++                (
++                    "field_type",
++                    models.CharField(
++                        choices=[
++                            ("TEXT", "Text"),
++                            ("TEXTAREA", "Text area"),
++                            ("SELECT", "Select"),
++                            ("DATE", "Date"),
++                            ("NUMBER", "Number"),
++                        ],
++                        default="TEXT",
++                        max_length=10,
++                    ),
++                ),
++                ("options", models.JSONField(blank=True, default=list)),
++                ("required", models.BooleanField(default=False)),
++                ("order", models.PositiveSmallIntegerField(default=0)),
++                ("is_active", models.BooleanField(default=True)),
++            ],
++            options={"ordering": ["order", "id"]},
++        ),
++        migrations.AddConstraint(
++            model_name="issuetypefield",
++            constraint=models.UniqueConstraint(
++                fields=("request_type", "key"), name="unique_issue_type_field"
++            ),
++        ),
++        migrations.AddField(
++            model_name="issue",
++            name="extra_fields",
++            field=models.JSONField(blank=True, default=dict),
++        ),
++        migrations.RunPython(seed_type_fields, migrations.RunPython.noop),
++    ]
+diff --git a/services/api/domains/issues/models.py b/services/api/domains/issues/models.py
+index 1b45984..cf8e7f3 100644
+--- a/services/api/domains/issues/models.py
++++ b/services/api/domains/issues/models.py
+@@ -67,6 +67,7 @@ class Issue(models.Model):
+     steps_to_reproduce = models.TextField(blank=True)
+     expected_result = models.TextField(blank=True)
+     actual_result = models.TextField(blank=True)
++    extra_fields = models.JSONField(default=dict, blank=True)
+     related_request = models.ForeignKey("self", on_delete=models.PROTECT, null=True, blank=True)
+     recurring_of = models.ForeignKey(
+         "self", on_delete=models.PROTECT, null=True, blank=True, related_name="recurring_requests"
+@@ -112,6 +113,31 @@ class Issue(models.Model):
+         ordering = ["-created_at", "-id"]
+ 
+ 
++class IssueTypeField(models.Model):
++    class FieldType(models.TextChoices):
++        TEXT = "TEXT", "Text"
++        TEXTAREA = "TEXTAREA", "Text area"
++        SELECT = "SELECT", "Select"
++        DATE = "DATE", "Date"
++        NUMBER = "NUMBER", "Number"
++
++    request_type = models.CharField(max_length=10, choices=RequestType.choices)
++    key = models.SlugField(max_length=64)
++    label = models.CharField(max_length=100)
++    help_text = models.CharField(max_length=300, blank=True)
++    field_type = models.CharField(max_length=10, choices=FieldType.choices, default=FieldType.TEXT)
++    options = models.JSONField(default=list, blank=True)
++    required = models.BooleanField(default=False)
++    order = models.PositiveSmallIntegerField(default=0)
++    is_active = models.BooleanField(default=True)
++
++    class Meta:
++        ordering = ["order", "id"]
++        constraints = [
++            models.UniqueConstraint(fields=["request_type", "key"], name="unique_issue_type_field")
++        ]
++
++
+ class IssueEvent(models.Model):
+     issue = models.ForeignKey(Issue, on_delete=models.PROTECT, related_name="events")
+     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+diff --git a/services/api/domains/issues/serializers.py b/services/api/domains/issues/serializers.py
+index 60b8963..4eae077 100644
+--- a/services/api/domains/issues/serializers.py
++++ b/services/api/domains/issues/serializers.py
+@@ -9,7 +9,7 @@ from domains.search.models import IssueLabelSelection
+ from domains.tenants.models import OrganizationKind
+ from domains.tenants.selectors import authorized_rows, portal_organization
+ 
+-from .models import Issue, IssueEvent, Priority, RequestType, WorkflowSettings
++from .models import Issue, IssueEvent, IssueTypeField, Priority, RequestType, WorkflowSettings
+ 
+ 
+ class ConfirmedLabelSerializer(serializers.Serializer):
+@@ -145,6 +145,7 @@ class IssueSerializer(serializers.ModelSerializer):
+             "steps_to_reproduce",
+             "expected_result",
+             "actual_result",
++            "extra_fields",
+             "related_request",
+             "related_request_reference",
+             "related_request_title",
+@@ -194,6 +195,7 @@ class IssueWriteSerializer(serializers.Serializer):
+     steps_to_reproduce = serializers.CharField(required=False, allow_blank=True)
+     expected_result = serializers.CharField(required=False, allow_blank=True)
+     actual_result = serializers.CharField(required=False, allow_blank=True)
++    extra_fields = serializers.DictField(child=serializers.JSONField(), required=False)
+     related_request = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+     recurring_of = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+ 
+@@ -225,6 +227,48 @@ class IssueWriteSerializer(serializers.Serializer):
+             ):
+                 raise serializers.ValidationError({"recurring_of": "Invalid closed request."})
+             attrs["recurring_of"] = previous
++        request_type = attrs.get("request_type", issue.request_type if issue else None)
++        if "extra_fields" in attrs or (issue and "request_type" in attrs):
++            definitions = {
++                item.key: item
++                for item in IssueTypeField.objects.filter(request_type=request_type, is_active=True)
++            }
++            values = attrs.get("extra_fields", issue.extra_fields if issue else {})
++            unknown = set(values) - set(definitions)
++            if unknown:
++                raise serializers.ValidationError(
++                    {"extra_fields": {key: "Unknown field." for key in sorted(unknown)}}
++                )
++            errors = {}
++            for key, value in values.items():
++                definition = definitions[key]
++                if value in (None, ""):
++                    continue
++                if (
++                    definition.field_type == IssueTypeField.FieldType.SELECT
++                    and value not in definition.options
++                ):
++                    errors[key] = "Select a valid option."
++                elif definition.field_type in (
++                    IssueTypeField.FieldType.TEXT,
++                    IssueTypeField.FieldType.TEXTAREA,
++                ):
++                    if not isinstance(value, str) or len(value) > 20000:
++                        errors[key] = "Enter text of 20000 characters or fewer."
++                elif definition.field_type == IssueTypeField.FieldType.DATE:
++                    try:
++                        serializers.DateField().run_validation(value)
++                    except serializers.ValidationError:
++                        errors[key] = "Enter a valid date."
++                elif definition.field_type == IssueTypeField.FieldType.NUMBER:
++                    try:
++                        serializers.FloatField().run_validation(value)
++                    except serializers.ValidationError:
++                        errors[key] = "Enter a valid number."
++            if errors:
++                raise serializers.ValidationError({"extra_fields": errors})
++            if "extra_fields" not in attrs and issue:
++                attrs["extra_fields"] = values
+         return attrs
+ 
+ 
+diff --git a/services/api/domains/issues/services.py b/services/api/domains/issues/services.py
+index 7de1934..d794b64 100644
+--- a/services/api/domains/issues/services.py
++++ b/services/api/domains/issues/services.py
+@@ -18,7 +18,7 @@ from domains.tenants.selectors import (
+     portal_organization,
+ )
+ 
+-from .models import Issue, IssueEvent, IssueStatus, RequestType
++from .models import Issue, IssueEvent, IssueStatus, IssueTypeField, RequestType
+ 
+ TEXT_FIELDS = frozenset(
+     {
+@@ -253,12 +253,28 @@ def mask_sensitive_with_detections(value: str) -> tuple[str, list[str]]:
+     return masked, categories
+ 
+ 
+-def _clean(fields: dict) -> dict:
++def _clean(fields: dict, *, request_type: str = "") -> dict:
+     cleaned = {
+         key: mask_sensitive(value) if key in TEXT_FIELDS else value for key, value in fields.items()
+     }
+     if "title" in cleaned and len(cleaned["title"]) > 200:
+         raise ValidationError({"title": "Masked title must be 200 characters or fewer."})
++    extra_fields = fields.get("extra_fields")
++    if isinstance(extra_fields, dict):
++        definitions = {
++            item.key: item
++            for item in IssueTypeField.objects.filter(
++                request_type=fields.get("request_type", request_type), is_active=True
++            )
++        }
++        cleaned["extra_fields"] = {
++            key: mask_sensitive(value)
++            if key in definitions
++            and definitions[key].field_type in ("TEXT", "TEXTAREA")
++            and isinstance(value, str)
++            else value
++            for key, value in extra_fields.items()
++        }
+     return cleaned
+ 
+ 
+@@ -288,7 +304,11 @@ def create_draft(user, fields: dict) -> Issue:
+         raise PermissionDenied("Issue Officer role required.")
+     with transaction.atomic():
+         _validate_links(user, fields)
+-        issue = Issue.objects.create(organization=organization, created_by=user, **_clean(fields))
++        issue = Issue.objects.create(
++            organization=organization,
++            created_by=user,
++            **_clean(fields, request_type=fields.get("request_type", "")),
++        )
+         from .models import IssueOriginalText
+ 
+         IssueOriginalText.objects.create(
+@@ -323,7 +343,9 @@ def edit_draft(user, issue: Issue, fields: dict) -> Issue:
+         original_fields = {
+             key: value for key, value in changes.items() if key in {"title", "description"}
+         }
+-        for key, value in _clean(changes).items():
++        for key, value in _clean(
++            changes, request_type=changes.get("request_type", locked.request_type)
++        ).items():
+             setattr(locked, key, value)
+         if original_fields:
+             from .models import IssueOriginalText
+@@ -370,9 +392,38 @@ def submit(user, issue: Issue, *, comment: str = "") -> Issue:
+             raise ValidationError({"status": "Only a draft can be submitted."})
+         required = ("title", "description", "request_type", "product", "priority")
+         missing = [key for key in required if not getattr(locked, key)]
+-        if locked.request_type == RequestType.BUG:
+-            evidence = ("environment", "steps_to_reproduce", "expected_result", "actual_result")
+-            missing.extend(key for key in evidence if not getattr(locked, key).strip())
++        definitions = IssueTypeField.objects.filter(
++            request_type=locked.request_type, is_active=True, required=True
++        )
++        legacy_bug_fields = {
++            "environment": "environment",
++            "steps_to_reproduce": "steps_to_reproduce",
++            "expected_result": "expected_result",
++            "actual_result": "actual_result",
++        }
++        for definition in definitions:
++            # Synthetic evaluation records intentionally include incomplete requests.
++            # They are tagged by the seeder before submission and are not user data.
++            if locked.is_synthetic:
++                continue
++            value = locked.extra_fields.get(definition.key)
++            legacy_value = False
++            if (
++                value is None
++                and locked.request_type == RequestType.BUG
++                and definition.key in legacy_bug_fields
++            ):
++                value = getattr(locked, legacy_bug_fields[definition.key])
++                legacy_value = True
++            if (
++                definition.field_type == IssueTypeField.FieldType.SELECT
++                and not legacy_value
++                and value not in definition.options
++            ):
++                missing.append(f"extra_fields.{definition.key}")
++                continue
++            if value is None or (isinstance(value, str) and not value.strip()):
++                missing.append(f"extra_fields.{definition.key}")
+         if missing:
+             raise ValidationError({key: "Required before submission." for key in missing})
+         locked.status = IssueStatus.SUBMITTED
+diff --git a/services/api/domains/issues/urls.py b/services/api/domains/issues/urls.py
+index ae739ff..643d23a 100644
+--- a/services/api/domains/issues/urls.py
++++ b/services/api/domains/issues/urls.py
+@@ -15,6 +15,8 @@ from .api import (
+     IssueReopenView,
+     IssueStartView,
+     IssueSubmitView,
++    IssueTypeFieldDetailView,
++    IssueTypeFieldsView,
+     IssueVerifyView,
+     MaskingPatternDetailView,
+     MaskingPatternsView,
+@@ -30,6 +32,12 @@ urlpatterns = [
+     path("workflow/stages/<int:stage_id>/", StageDetailView.as_view(), name="issue-stage-detail"),
+     path("issues/<int:issue_id>/stage/", StageMoveView.as_view(), name="issue-stage-move"),
+     path("issues/", IssueListView.as_view(), name="issue-list"),
++    path("issues/type-fields/", IssueTypeFieldsView.as_view(), name="issue-type-fields"),
++    path(
++        "issues/type-fields/<int:id>/",
++        IssueTypeFieldDetailView.as_view(),
++        name="issue-type-field-detail",
++    ),
+     path("issues/masking-preview/", MaskPreviewView.as_view(), name="issue-masking-preview"),
+     path("issues/masking-patterns/", MaskingPatternsView.as_view(), name="masking-pattern-list"),
+     path(
+diff --git a/services/api/tests/test_p10_t5_request_fields.py b/services/api/tests/test_p10_t5_request_fields.py
+new file mode 100644
+index 0000000..e30504e
+--- /dev/null
++++ b/services/api/tests/test_p10_t5_request_fields.py
+@@ -0,0 +1,110 @@
++import pytest
++
++from domains.products.models import Product
++
++from .conftest import client_for
++
++pytestmark = pytest.mark.django_db
++
++
++def test_request_type_fields_are_available_to_authenticated_users_and_tenant_neutral(
++    bank_a, bank_b, officer_a, officer_b, support, admin
++):
++    path = "/api/issues/type-fields/"
++
++    assert client_for().get(path, {"request_type": "CHANGE"}).status_code in (401, 403)
++    response = client_for(officer_a).get(path, {"request_type": "CHANGE"})
++    assert response.status_code == 200
++    assert {row["key"] for row in response.json()} >= {
++        "business_justification",
++        "desired_date",
++        "impact",
++    }
++    assert client_for(officer_b).get(path, {"request_type": "CHANGE"}).json() == response.json()
++    assert client_for(support).get(path, {"request_type": "CHANGE"}).status_code == 200
++
++    assert client_for(officer_a).post(path, {}, format="json").status_code == 403
++    assert client_for(support).post(path, {}, format="json").status_code == 403
++    created = client_for(admin).post(
++        path,
++        {
++            "request_type": "CHANGE",
++            "key": "migration_window",
++            "label": "Preferred migration window",
++            "field_type": "TEXT",
++        },
++        format="json",
++    )
++    assert created.status_code == 201
++    field_id = created.json()["id"]
++    detail = f"{path}{field_id}/"
++    assert client_for(support).patch(detail, {"is_active": False}, format="json").status_code == 403
++    assert client_for(admin).patch(detail, {"is_active": False}, format="json").status_code == 200
++    fields = client_for(officer_a).get(path, {"request_type": "CHANGE"}).json()
++    keys = {row["key"] for row in fields}
++    assert "migration_window" not in keys
++
++
++def test_extra_fields_are_validated_on_submit_and_masked(bank_a, officer_a):
++    from domains.issues.models import IssueTypeField
++
++    product = Product.objects.create(name="Synthetic Core")
++    IssueTypeField.objects.update_or_create(
++        request_type="CHANGE",
++        key="business_justification",
++        defaults={"required": True, "is_active": True},
++    )
++    IssueTypeField.objects.update_or_create(
++        request_type="CHANGE",
++        key="impact",
++        defaults={"options": ["Low", "High"], "is_active": True},
++    )
++    client = client_for(officer_a)
++    payload = {
++        "title": "Synthetic change",
++        "description": "Synthetic description",
++        "request_type": "CHANGE",
++        "product": product.pk,
++        "priority": "MEDIUM",
++    }
++    created = client.post("/api/issues/", payload, format="json")
++    assert created.status_code == 201, created.content
++    issue_id = created.json()["id"]
++    assert client.post(f"/api/issues/{issue_id}/submit/", {}, format="json").status_code == 400
++    assert (
++        client.patch(
++            f"/api/issues/{issue_id}/",
++            {"extra_fields": {"unknown": "no"}},
++            format="json",
++        ).status_code
++        == 400
++    )
++
++    assert (
++        client.patch(
++            f"/api/issues/{issue_id}/",
++            {"extra_fields": {"business_justification": "OTP 123456", "impact": "Medium"}},
++            format="json",
++        ).status_code
++        == 400
++    )
++
++    assert (
++        client.patch(
++            f"/api/issues/{issue_id}/",
++            {"extra_fields": {"business_justification": "OTP 123456", "impact": "High"}},
++            format="json",
++        ).status_code
++        == 200
++    )
++    submitted = client.post(f"/api/issues/{issue_id}/submit/", {}, format="json")
++    assert submitted.status_code == 200, submitted.content
++    assert submitted.json()["extra_fields"]["business_justification"] == "OTP [OTP REDACTED]"
++
++
++def test_type_field_configuration_rejects_invalid_type_and_unknown_request_type(admin):
++    from domains.issues.models import IssueTypeField
++
++    assert IssueTypeField.objects.filter(request_type="BUG", is_active=True).exists()
++    response = client_for(admin).get("/api/issues/type-fields/", {"request_type": "BOGUS"})
++    assert response.status_code == 400

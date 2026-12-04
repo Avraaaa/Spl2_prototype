@@ -20,6 +20,8 @@ import { deliverySummary } from './delivery';
 import { ISSUE_KEY, useIssue } from './hooks';
 import { eventLines, eventTitle } from './timeline';
 import { canRequestOriginalText, originalTextAction, type OriginalTextState } from './originalText';
+import { IssuePreviewDialog } from './IssuePreviewDialog';
+import { SlaChip, useSlaSnapshots } from '../sla/sla';
 
 type Issue = components['schemas']['Issue'];
 
@@ -126,6 +128,7 @@ function Timeline({ row }: { row: Issue }) {
 
 function DuplicateReview({ row, me }: { row: Issue; me: PortalUser }) {
   const qc = useQueryClient();
+  const [previewIssueId, setPreviewIssueId] = useState<number | null>(null);
   const candidates = useQuery({
     queryKey: ['duplicate-candidates', row.id],
     enabled: isStaff(me),
@@ -142,7 +145,7 @@ function DuplicateReview({ row, me }: { row: Issue; me: PortalUser }) {
       });
       if (!data) throw new Error(errorMessage(error));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['duplicate-candidates', row.id] }); qc.invalidateQueries({ queryKey: ISSUE_KEY }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['duplicate-candidates', row.id] }); qc.invalidateQueries({ queryKey: ISSUE_KEY }); setPreviewIssueId(null); },
   });
   if (!isStaff(me)) return null;
   const duplicates = candidates.data?.duplicates ?? [];
@@ -157,7 +160,7 @@ function DuplicateReview({ row, me }: { row: Issue; me: PortalUser }) {
         const closed = candidate.status === 'CLOSED';
         return (
           <div className="suggestion-row" key={candidate.id}>
-            <span><strong>{typeof candidate.reference === 'string' ? candidate.reference : `Request ${candidate.id}`}</strong> · {candidate.title}</span>
+            <span><button type="button" className="issue-preview-link" onClick={() => setPreviewIssueId(candidate.id as number)}>{typeof candidate.reference === 'string' ? candidate.reference : `Request ${candidate.id}`} · {candidate.title}</button></span>
             <span className="actions">
               <button className="btn small" disabled={review.isPending} onClick={() => review.mutate({ candidateIssue: candidate.id as number, decision: 'confirmed' })}>Confirm</button>
               {closed && <button className="btn small" disabled={review.isPending} onClick={() => review.mutate({ candidateIssue: candidate.id as number, decision: 'recurring' })}>Recurring</button>}
@@ -167,6 +170,22 @@ function DuplicateReview({ row, me }: { row: Issue; me: PortalUser }) {
         );
       })}
       {review.isError && <p className="alert error small">{review.error.message}</p>}
+      {previewIssueId !== null && <IssuePreviewDialog
+        id={previewIssueId}
+        onClose={() => setPreviewIssueId(null)}
+        onNavigate={() => setPreviewIssueId(null)}
+        actionError={review.isError ? review.error.message : undefined}
+        footerActions={(() => {
+          const candidate = duplicates.find(item => item.id === previewIssueId);
+          if (!candidate) return null;
+          const decisions = [
+            <button key="confirmed" className="btn small" disabled={review.isPending} onClick={() => review.mutate({ candidateIssue: previewIssueId, decision: 'confirmed' })}>Confirm</button>,
+            ...(candidate.status === 'CLOSED' ? [<button key="recurring" className="btn small" disabled={review.isPending} onClick={() => review.mutate({ candidateIssue: previewIssueId, decision: 'recurring' })}>Recurring</button>] : []),
+            <button key="dismissed" className="btn small ghost" disabled={review.isPending} onClick={() => review.mutate({ candidateIssue: previewIssueId, decision: 'dismissed' })}>Dismiss</button>,
+          ];
+          return decisions;
+        })()}
+      />}
     </section>
   );
 }
@@ -256,6 +275,7 @@ export function IssueDetailPage({ me }: { me: PortalUser }) {
   const colors = useDisplayColors();
   const id = Number(useParams().id);
   const issue = useIssue(id);
+  const sla = useSlaSnapshots(issue.data ? [issue.data.id] : []);
   if (!Number.isInteger(id) || id <= 0) return <p className="alert error">Request unavailable.</p>;
   if (issue.isPending) return <LoadingState label="Loading request…" />;
   if (issue.isError || !issue.data) return <ErrorState error={issue.error ?? new Error('Request unavailable')} />;
@@ -269,6 +289,7 @@ export function IssueDetailPage({ me }: { me: PortalUser }) {
         <h1>{row.title || 'Untitled draft'}</h1>
         <div className="meta">
           <StatusBadge status={row.status} />
+          <SlaChip snapshot={sla.data?.[0]} />
           <span>{row.organization_name}</span>
           <span>{priorityLabel(row.priority)} priority</span>
           <ColorChip color={colors.data?.request_types[row.request_type ?? '']}>{typeLabel(row.request_type)}</ColorChip>
@@ -281,7 +302,8 @@ export function IssueDetailPage({ me }: { me: PortalUser }) {
       <div className="detail-layout">
         <div className="stack main-col">
           <Details row={row} />
-          <DuplicateReview row={row} me={me} />
+          <SatisfactionCard issueId={row.id} status={row.status ?? ''} me={me} />
+          <DuplicateReview key={row.id} row={row} me={me} />
           <Delivery row={row} />
           <Timeline row={row} />
           <Conversation id={id} me={me} />
@@ -293,6 +315,52 @@ export function IssueDetailPage({ me }: { me: PortalUser }) {
       </div>
     </section>
   );
+}
+
+function SatisfactionCard({ issueId, status, me }: { issueId: number; status: string; me: PortalUser }) {
+  const qc = useQueryClient();
+  const [score, setScore] = useState(0);
+  const [comment, setComment] = useState('');
+  const eligible = status === 'VERIFIED' || status === 'CLOSED';
+  const bankUser = me.organization.kind === 'BANK';
+  const rating = useQuery({
+    queryKey: ['feedback-rating', issueId],
+    enabled: eligible,
+    queryFn: async () => {
+      const { data, error } = await api.GET('/api/feedback/ratings/', { params: { query: { issue: issueId } } });
+      if (!data) throw new Error(errorMessage(error));
+      return data;
+    },
+    retry: false,
+  });
+  const submit = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST('/api/feedback/ratings/', { body: { issue: issueId, score, comment } });
+      if (!data) throw new Error(errorMessage(error));
+      return data;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['feedback-rating', issueId] }),
+  });
+  if (!eligible || (!bankUser && !isStaff(me))) return null;
+  return <section className="card stack" aria-label="Customer satisfaction">
+    <h3>How did we do?</h3>
+    {rating.isPending && <p className="muted">Loading rating…</p>}
+    {rating.data ? <div>
+      <p aria-label={`Rating ${rating.data.score} out of 5`}>{'★'.repeat(rating.data.score)}{'☆'.repeat(5 - rating.data.score)} ({rating.data.score}/5)</p>
+      {rating.data.comment && <p className="prewrap">{rating.data.comment}</p>}
+    </div> : bankUser && !rating.isPending && <>
+      <div role="radiogroup" aria-label="Satisfaction score" className="actions">
+        {[1, 2, 3, 4, 5].map(value => <button key={value} type="button" role="radio" aria-checked={score === value} aria-label={`${value} star${value === 1 ? '' : 's'}`} className="btn small" onClick={() => setScore(value)} onKeyDown={event => {
+          if (event.key === 'ArrowRight' || event.key === 'ArrowUp') { event.preventDefault(); setScore(Math.min(5, value + 1)); }
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') { event.preventDefault(); setScore(Math.max(1, value - 1)); }
+        }}>{value <= score ? '★' : '☆'}</button>)}
+      </div>
+      <label>Comment (optional)<textarea rows={3} maxLength={1000} value={comment} onChange={event => setComment(event.target.value)} /></label>
+      <button className="btn primary" disabled={score === 0 || submit.isPending} onClick={() => submit.mutate()}>Submit rating</button>
+      {rating.isError && <p className="muted small">No rating submitted yet.</p>}
+    </>}
+    {submit.isError && <p className="alert error" role="alert">{submit.error.message}</p>}
+  </section>;
 }
 
 function OriginalTextButton({ id }: { id: number }) {

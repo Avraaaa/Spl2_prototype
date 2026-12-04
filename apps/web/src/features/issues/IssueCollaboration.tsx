@@ -4,6 +4,7 @@ import { api } from '../../api/client';
 import { errorMessage } from '../auth/hooks';
 import { isStaff } from '../auth/nav';
 import type { PortalUser } from '../auth/roles';
+import type { components } from '../../api/generated/schema';
 import { Dropzone } from '../ui/Dropzone';
 import { EmptyState, ErrorState } from '../ui/EmptyState';
 import { formatDateTime } from '../ui/format';
@@ -20,6 +21,8 @@ import { DocumentCheckNotice } from './DocumentCheckNotice';
 import { useImageCheck } from './useImageCheck';
 import { useObjectUrl } from './useObjectUrl';
 import './attachments.css';
+
+type ReplyTemplate = components['schemas']['ReplyTemplate'];
 
 type QueuedFile = {
   key: string;
@@ -109,9 +112,29 @@ export function CommentsPanel({ id, me }: { id: number; me: PortalUser }) {
   const [files, setFiles] = useState<QueuedFile[]>([]);
   const [postedCommentId, setPostedCommentId] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
+  const [templateError, setTemplateError] = useState('');
   const comments = useComments(id, me);
   const imageCheck = useImageCheck((added, original) => setFiles(current => [...current, ...queuedFiles(added, original)]));
   const onPaste = usePasteImages(() => body, setBody, imageCheck.intercept);
+  const staff = isStaff(me);
+  const [templateSearch, setTemplateSearch] = useState('');
+  const templates = useQuery({
+    queryKey: ['reply-templates', me.id],
+    enabled: staff,
+    queryFn: async () => {
+      const { data, error } = await api.GET('/api/macros/templates/');
+      if (!data) throw new Error(errorMessage(error));
+      return data;
+    },
+  });
+  const insertTemplate = async (template: ReplyTemplate) => {
+    const { data, error } = await api.POST('/api/macros/templates/{id}/render/', {
+      params: { path: { id: template.id } },
+      body: { issue: id },
+    });
+    if (!data) throw new Error(errorMessage(error));
+    setBody(current => current ? `${current}\n${data.body}` : data.body);
+  };
   const updateFile = (key: string, change: Partial<QueuedFile>) => {
     setFiles(current => current.map(item => (item.key === key ? { ...item, ...change } : item)));
   };
@@ -187,6 +210,19 @@ export function CommentsPanel({ id, me }: { id: number; me: PortalUser }) {
           />
           <span className="paste-hint">Tip: paste a screenshot with Ctrl+V.</span>
         </label>
+        {staff && <fieldset className="stack">
+          <legend>Insert template</legend>
+          <label>Search templates<input type="search" value={templateSearch} onChange={event => setTemplateSearch(event.target.value)} placeholder="Search by name or category" /></label>
+          {templates.isError && <ErrorState error={templates.error} />}
+          {templateError && <p className="alert error" role="alert">{templateError}</p>}
+          <div className="actions" role="list" aria-label="Matching reply templates">
+            {(templates.data ?? []).filter(template => `${template.name} ${template.category}`.toLocaleLowerCase().includes(templateSearch.toLocaleLowerCase())).map(template => (
+              <button key={template.id} type="button" className="btn small" disabled={add.isPending || Boolean(postedCommentId)} onClick={() => { setTemplateError(''); void insertTemplate(template).catch(reason => setTemplateError(reason instanceof Error ? reason.message : 'Could not render template.')); }}>
+                {template.name}
+              </button>
+            ))}
+          </div>
+        </fieldset>}
         <Dropzone
           accept={ATTACHMENT_ACCEPT}
           disabled={add.isPending}

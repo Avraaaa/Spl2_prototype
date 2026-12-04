@@ -3,6 +3,7 @@
 import os
 import unicodedata
 from collections.abc import Mapping, Sequence
+from math import isfinite
 
 
 def normalise_lexical(scores: Sequence[float]) -> list[float]:
@@ -30,6 +31,18 @@ def fuse(
         key: weight * dense.get(key, 0.0) + (1.0 - weight) * lexical.get(key, 0.0)
         for key in lexical.keys() | dense.keys()
     }
+
+
+def combine_rerank_score(fused: float, rerank: float, beta: float) -> float:
+    """Blend final cross-encoder confidence with retrieval relevance."""
+    weight = float(beta)
+    if not isfinite(weight):
+        weight = 0.7
+    weight = min(1.0, max(0.0, weight))
+    fused_score, rerank_score = float(fused), float(rerank)
+    fused_score = min(1.0, max(0.0, fused_score)) if isfinite(fused_score) else 0.0
+    rerank_score = min(1.0, max(0.0, rerank_score)) if isfinite(rerank_score) else 0.0
+    return weight * rerank_score + (1.0 - weight) * fused_score
 
 
 def bangla_ratio(text: str) -> float:

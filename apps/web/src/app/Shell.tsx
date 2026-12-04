@@ -6,6 +6,7 @@ import type { PortalUser } from '../features/auth/roles';
 import { useIssues } from '../features/issues/hooks';
 import { NotificationBell, useUnreadCount } from '../features/notifications/NotificationsPage';
 import { LockIcon, LogoutIcon, MenuIcon, NavIcon } from '../features/ui/icons';
+import { AnnouncementStrip } from '../features/announcements/Announcements';
 
 function useBadges(me: PortalUser) {
   const verifier = me.roles.includes('ISSUE_VERIFIER');
@@ -61,6 +62,7 @@ export function Shell({ me, children }: { me: PortalUser; children: ReactNode })
               <NavBadge item={item} counts={counts} />
             </NavLink>
           ))}
+          {console_ && <NavLink to="/templates" onClick={() => setNavOpen(false)}><NavIcon label="Reply templates" /><span>Reply templates</span></NavLink>}
         </nav>
         <div className="sidebar-foot">
           <span className="presence-dot" />
@@ -116,6 +118,7 @@ export function Shell({ me, children }: { me: PortalUser; children: ReactNode })
             {logout.error.message}
           </p>
         )}
+        <AnnouncementStrip />
         <main className="content">{children}</main>
       </div>
       {navOpen && <button className="nav-scrim" aria-label="Close navigation" onClick={() => setNavOpen(false)} />}

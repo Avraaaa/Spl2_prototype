@@ -13,16 +13,18 @@ import { priorityLabel, statusLabel, typeLabel } from '../ui/labels';
 import { PageHeader } from '../ui/PageHeader';
 import { allowedStatusTargets, dropReason, groupByStatusAndStage, moveAction } from './boardModel';
 import './board.css';
+import { SlaChip, useSlaSnapshots } from '../sla/sla';
 
 type BoardData = components['schemas']['IssueBoard'];
 type BoardIssue = components['schemas']['BoardIssue'];
+type SlaBoardIssue = BoardIssue & { sla?: import('../sla/sla').SlaSnapshot };
 type Stage = components['schemas']['IssueStage'];
 type BoardFilters = { organization: string; assignee: string; priority: string; request_type: string; label: string };
 
 const COLUMNS = ['SUBMITTED', 'ACCEPTED', 'PENDING', 'IN_PROGRESS', 'AWAITING_VERIFICATION'];
 
 function Card({ issue, stages, colors, onStage, onStatus, onDragStart, onDragEnd }: {
-  issue: BoardIssue;
+  issue: SlaBoardIssue;
   stages: Stage[];
   colors: ReturnType<typeof useDisplayColors>['data'];
   onStage: (issue: BoardIssue, stage: number | null) => void;
@@ -44,6 +46,7 @@ function Card({ issue, stages, colors, onStage, onStatus, onDragStart, onDragEnd
         <span>{priorityLabel(issue.priority)}</span>
         <span>{issue.assignee_name ?? 'Unassigned'}</span>
       </div>
+      <SlaChip snapshot={issue.sla} />
       <label className="board-keyboard-move">
         Move request
         <select aria-label={`Move ${issue.reference ?? issue.id}`} value="" onChange={event => {
@@ -156,6 +159,8 @@ export function RequestBoardPage({ me }: { me: PortalUser }) {
   });
   const stages = board.data?.stages ?? [];
   const issues = board.data?.issues ?? [];
+  const sla = useSlaSnapshots(issues.map(issue => issue.id));
+  const slaByIssue = new Map((sla.data ?? []).map(item => [item.issue_id, item]));
   const groups = groupByStatusAndStage(issues, stages);
   const transition = (issue: BoardIssue, status: string) => {
     if (moveStage.isPending || startWork.isPending) return;
@@ -219,7 +224,7 @@ export function RequestBoardPage({ me }: { me: PortalUser }) {
                 if (issue?.status === status && group.stage?.is_active !== false) stageMove(issue, group.stage?.id ?? null);
               }}>
                 <h3>{group.stage ? <ColorChip color={group.stage.color}>{group.stage.name}{group.stage.is_active === false && " (inactive)"}</ColorChip> : 'No sub-stage'} <span>{group.items.length}</span></h3>
-                {group.items.map(issue => <Card key={issue.id} issue={issue} stages={stages} colors={colors.data} onStage={stageMove} onStatus={transition} onDragStart={item => setDraggedId(item.id)} onDragEnd={() => setDraggedId(null)} />)}
+                {group.items.map(issue => <Card key={issue.id} issue={{...issue, sla: slaByIssue.get(issue.id)}} stages={stages} colors={colors.data} onStage={stageMove} onStatus={transition} onDragStart={item => setDraggedId(item.id)} onDragEnd={() => setDraggedId(null)} />)}
               </section>)}
             </section>;
           })}
