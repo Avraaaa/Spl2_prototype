@@ -29,6 +29,17 @@ import {
   uploadAttachment,
   validateAttachment,
 } from './attachments';
+import { ThumbnailButton } from './ImagePreviewDialog';
+import { usePasteImages } from './usePasteImages';
+import { useObjectUrl } from './useObjectUrl';
+import './attachments.css';
+
+function PendingIcon({ file }: { file: File }) {
+  const isImage = attachmentKind(file.name) === 'image';
+  const url = useObjectUrl(isImage ? file : null);
+  if (isImage && url) return <ThumbnailButton src={url} name={file.name} />;
+  return <span className={`file-icon kind-${attachmentKind(file.name)}`} aria-hidden="true" />;
+}
 
 type Issue = components['schemas']['Issue'];
 type Product = components['schemas']['Product'];
@@ -185,6 +196,12 @@ function DraftForm({ existing }: { existing?: Issue }) {
     });
   };
 
+  const onDescriptionPaste = usePasteImages(
+    () => draft.description ?? '',
+    value => set('description', value),
+    addAttachments,
+  );
+
   const persist = async (): Promise<Stored> => {
     if (stored) {
       const { data, error, response } = await api.PATCH('/api/issues/{id}/', {
@@ -263,14 +280,19 @@ function DraftForm({ existing }: { existing?: Issue }) {
     required: required.has(name),
     error: errors[name],
   });
+  const pasteProps = (name: string) => (name === 'description' ? { onPaste: onDescriptionPaste } : {});
   const text = (name: 'environment' | 'steps_to_reproduce' | 'expected_result' | 'actual_result' | 'description', rows: number) => (
-    <textarea
-      id={`draft-${name}`}
-      {...fieldAccessibility(name, errors[name])}
-      rows={rows}
-      value={draft[name] ?? ''}
-      onChange={e => set(name, e.target.value)}
-    />
+    <>
+      <textarea
+        id={`draft-${name}`}
+        {...fieldAccessibility(name, errors[name])}
+        {...pasteProps(name)}
+        rows={rows}
+        value={draft[name] ?? ''}
+        onChange={e => set(name, e.target.value)}
+      />
+      {name === 'description' && <span className="paste-hint">Tip: paste a screenshot with Ctrl+V.</span>}
+    </>
   );
 
   return (
@@ -488,7 +510,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
             <ul className="upload-queue" aria-label="Files selected for upload">
               {attachments.map(item => (
                 <li key={item.key} className={item.status === 'error' ? 'has-error' : ''}>
-                  <span className={`file-icon kind-${attachmentKind(item.file.name)}`} aria-hidden="true" />
+                  <PendingIcon file={item.file} />
                   <span className="file-summary">
                     <strong>{item.file.name}</strong>
                     <span className="muted">

@@ -14,6 +14,10 @@ import {
   uploadAttachment,
   validateAttachment,
 } from './attachments';
+import { ThumbnailButton } from './ImagePreviewDialog';
+import { usePasteImages } from './usePasteImages';
+import { useObjectUrl } from './useObjectUrl';
+import './attachments.css';
 
 type QueuedFile = {
   key: string;
@@ -22,6 +26,13 @@ type QueuedFile = {
   validationError?: string;
   error?: string;
 };
+
+function PendingIcon({ file }: { file: File }) {
+  const isImage = attachmentKind(file.name) === 'image';
+  const url = useObjectUrl(isImage ? file : null);
+  if (isImage && url) return <ThumbnailButton src={url} name={file.name} />;
+  return <span className={`file-icon kind-${attachmentKind(file.name)}`} aria-hidden="true" />;
+}
 
 function queuedFiles(files: File[]): QueuedFile[] {
   return files.map((file, index) => {
@@ -50,7 +61,7 @@ function UploadQueue({
     <ul className="upload-queue" aria-label="Files selected for upload">
       {files.map(item => (
         <li key={item.key} className={item.status === 'error' ? 'has-error' : ''}>
-          <span className={`file-icon kind-${attachmentKind(item.file.name)}`} aria-hidden="true" />
+          <PendingIcon file={item.file} />
           <span className="file-summary">
             <strong>{item.file.name}</strong>
             <span className="muted">
@@ -86,6 +97,7 @@ export function CommentsPanel({ id, me }: { id: number; me: PortalUser }) {
   const [postedCommentId, setPostedCommentId] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const comments = useComments(id, me);
+  const onPaste = usePasteImages(() => body, setBody, pasted => setFiles(current => [...current, ...queuedFiles(pasted)]));
   const updateFile = (key: string, change: Partial<QueuedFile>) => {
     setFiles(current => current.map(item => (item.key === key ? { ...item, ...change } : item)));
   };
@@ -157,7 +169,9 @@ export function CommentsPanel({ id, me }: { id: number; me: PortalUser }) {
             rows={3}
             value={body}
             onChange={event => setBody(event.target.value)}
+            onPaste={onPaste}
           />
+          <span className="paste-hint">Tip: paste a screenshot with Ctrl+V.</span>
         </label>
         <Dropzone
           accept={ATTACHMENT_ACCEPT}
@@ -245,7 +259,7 @@ export function AttachmentsPanel({ id, me }: { id: number; me: PortalUser }) {
           return (
             <article key={item.id} className="attachment-item">
               {image ? (
-                <img className="attachment-thumb" src={download} alt="" />
+                <ThumbnailButton src={download} name={item.original_name} />
               ) : (
                 <span className={`file-icon large kind-${attachmentKind(item.original_name)}`} aria-hidden="true" />
               )}
