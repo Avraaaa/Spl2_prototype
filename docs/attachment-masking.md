@@ -45,6 +45,19 @@ copy "C:Program FilesTesseract-OCR	essdataeng.traineddata" models	essdatacopy "C
   skipped with a warning, so English OCR keeps working while Bengali data is missing.
 - `OCR_ENABLED=0` switches OCR off (the test launcher always does this; tests use a fake engine).
 
+## Checking Bangla OCR
+
+`services/api/tests/fixtures/ocr_bangla_sensitive.png` is a synthetic, browser-rendered Bangla
+screenshot (NID, card, account, mobile, OTP and an English NID). The regular test suite replays
+the words Tesseract read from it; to run the real engine as well:
+
+```
+$env:OCR_INTEGRATION="1"; node scripts/dev.mjs pytest -q services/api/tests/test_p10_t9_bangla_ocr.py
+```
+
+Render Bangla test images with a browser, not Pillow: this Pillow build has no text shaping
+(`raqm`), so its Bangla is garbled and OCR misreads it, which says nothing about real screenshots.
+
 ## Limits
 
 Automatic detection can miss items: low contrast, small or stylised text, handwriting and

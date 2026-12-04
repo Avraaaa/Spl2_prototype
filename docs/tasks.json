@@ -1628,6 +1628,33 @@
         "More than SLA_ALERT_MAX_INDIVIDUAL (default 5) new breaches per channel in one run become one summary message; the individual breaches are recorded as summarised and never repeat.",
         "HTTP 429 waits for Retry-After (bounded 1-3600 s) without using an attempt and stops the run."
       ]
+    },
+    {
+      "id": "P10-T9",
+      "phase": 10,
+      "title": "Bangla screenshot OCR masking regression with a browser-rendered synthetic fixture",
+      "req": [
+        "N-06",
+        "E-05"
+      ],
+      "depends_on": [
+        "P10-T8"
+      ],
+      "allow": [
+        "services/api/tests/",
+        "docs/attachment-masking.md"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "A synthetic browser-rendered Bangla screenshot is fully masked (NID with an OCR-misread digit, card, account, mobile, OTP, English NID) while ordinary words stay visible.",
+        "Recorded Tesseract output is replayed on every run; OCR_INTEGRATION=1 runs the real engine and skips when it or ben data is missing."
+      ]
     }
   ]
 }
