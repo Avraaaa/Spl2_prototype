@@ -216,17 +216,19 @@ export function WorkflowSettingsPanel() {
     },
   });
   const [edited, setEdited] = useState<number | null>(null);
+  const [editedRetention, setEditedRetention] = useState<number | null>(null);
   const save = useMutation({
-    mutationFn: async (days: number) => {
-      const { data, error } = await api.PATCH('/api/issues/workflow-settings/', { body: { reopen_days: days } });
+    mutationFn: async (v: { days: number; retention: number }) => {
+      const { data, error } = await api.PATCH('/api/issues/workflow-settings/', { body: { reopen_days: v.days, attachment_retention_days: v.retention } });
       if (!data) throw new Error(errorMessage(error));
       return data;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['workflow', 'settings'] }),
   });
   if (settings.isPending) return null;
-  return <form className="card toolbar" onSubmit={(event: FormEvent) => { event.preventDefault(); save.mutate(edited ?? settings.data?.reopen_days ?? 30); }}>
+  return <form className="card toolbar" onSubmit={(event: FormEvent) => { event.preventDefault(); save.mutate({ days: edited ?? settings.data?.reopen_days ?? 30, retention: editedRetention ?? settings.data?.attachment_retention_days ?? 90 }); }}>
     <label>Reopen window (days)<input type="number" min={1} max={365} value={edited ?? settings.data?.reopen_days ?? 30} onChange={event => setEdited(Number(event.target.value))} /></label>
+    <label>Attachment retention after closure (days)<input type="number" min={1} max={3650} value={editedRetention ?? settings.data?.attachment_retention_days ?? 90} onChange={event => setEditedRetention(Number(event.target.value))} /></label>
     <button className="btn" disabled={save.isPending}>Save policy</button>
     {settings.isError && <p className="alert error">{settings.error.message}</p>}
     {save.isError && <p className="alert error">{save.error.message}</p>}

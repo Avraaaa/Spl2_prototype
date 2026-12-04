@@ -1372,6 +1372,9 @@ export interface components {
             readonly uploaded_by: number;
             /** Format: date-time */
             readonly created_at: string;
+            /** Format: date-time */
+            readonly purged_at: string | null;
+            readonly sha256: string;
         };
         AttachmentUploadRequest: {
             /** Format: binary */
@@ -1928,6 +1931,7 @@ export interface components {
         };
         PatchedWorkflowSettingsRequest: {
             reopen_days?: number;
+            attachment_retention_days?: number;
         };
         PortalUser: {
             readonly id: number;
@@ -2128,6 +2132,7 @@ export interface components {
         };
         WorkflowSettings: {
             reopen_days: number;
+            attachment_retention_days?: number;
         };
         /** @enum {string} */
         WorkflowStageStatus: "DRAFT" | "SUBMITTED" | "ACCEPTED" | "REJECTED" | "PENDING" | "IN_PROGRESS" | "AWAITING_VERIFICATION" | "VERIFIED" | "CLOSED";

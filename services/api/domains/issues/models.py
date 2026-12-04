@@ -138,6 +138,7 @@ class WorkflowSettings(models.Model):
     """Singleton policy edited only by DataSoft administrators."""
 
     reopen_days = models.PositiveIntegerField(default=30)
+    attachment_retention_days = models.PositiveIntegerField(default=90)
 
 
 class MaskingPattern(models.Model):

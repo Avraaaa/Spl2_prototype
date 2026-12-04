@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
@@ -104,6 +105,8 @@ class AttachmentSerializer(serializers.ModelSerializer):
             "quarantine_status",
             "uploaded_by",
             "created_at",
+            "purged_at",
+            "sha256",
         )
         read_only_fields = fields
 
@@ -174,6 +177,7 @@ class IssueAttachmentListView(APIView):
             original_name=Path(upload.name).name[:255],
             content_type=content_type,
             size=len(contents),
+            sha256=hashlib.sha256(contents).hexdigest(),
             uploaded_by=request.user,
             quarantine_status=quarantine_status,
         )
@@ -213,6 +217,10 @@ class AttachmentDownloadView(APIView):
             organization_field="issue__organization",
             allow_datasoft=True,
         )
+        if attachment.purged_at is not None:
+            return Response(
+                {"detail": "This attachment was deleted after the retention period."}, status=410
+            )
         if attachment.quarantine_status != "CLEAN":
             return Response({"detail": "Attachment is not available for download."}, status=423)
         is_text = Path(attachment.original_name).suffix.lower() in {".txt", ".csv", ".log"}

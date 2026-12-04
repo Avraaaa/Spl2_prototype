@@ -1359,6 +1359,172 @@
         "compare_features: the hybrid ranking uses fusion.py with the same alpha_for logic, and a new option --fusion-alphas \"0.5,0.6,0.7,0.8,0.85,0.9,0.95,1.0\" runs a sweep: records are split deterministically by sha256(issue key) into tune and holdout halves; for each alpha (and separately for the Bangla-script alpha) it reports hybrid hit@5, mrr@5, ndcg@5 and hard-negative FP@5 on BOTH halves, and prints the alpha that maximises tune-half mrr@5 together with its holdout scores. The default run (no --fusion-alphas) reports hybrid with the env/default alphas. Reuse the cached vectors; encoding stays O(n).",
         "NEW tests only (services/api/tests/test_p9_t1_fusion.py): normalisation edge cases (empty, all-equal, negative cosine), alpha=1 equals dense order and alpha=0 equals lexical order, missing-list candidates, bangla_ratio and alpha_for with env overrides, candidate_suggestions still tenant-scoped and lexical-only when the ML service is unavailable, the deterministic split is stable. Do not edit existing tests."
       ]
+    },
+    {
+      "id": "P10-T1",
+      "phase": 10,
+      "title": "Automatic attachment deletion after a configurable retention period, keeping name and hash in the audit log",
+      "req": [
+        "EX-05",
+        "N-06"
+      ],
+      "depends_on": [
+        "P9-T1"
+      ],
+      "allow": [
+        "services/api/domains/attachments/",
+        "services/api/domains/issues/models.py",
+        "services/api/domains/issues/serializers.py",
+        "services/api/domains/issues/api.py",
+        "services/api/domains/issues/migrations/",
+        "services/api/tests/",
+        "apps/web/src/",
+        "contracts/",
+        "scripts/dev.mjs",
+        "docs/attachment-retention.md"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "WorkflowSettings.attachment_retention_days (default 90, 1-3650) editable only by DataSoft Admin through the existing workflow settings endpoint and admin UI.",
+        "Attachment stores sha256 at upload; migration backfills it for stored files; purged_at marks deletion.",
+        "Command purge_expired_attachments [--dry-run] deletes files of attachments whose request is CLOSED and closed_at is older than the retention period; reopened requests are skipped; idempotent.",
+        "Each purge appends an ATTACHMENT_PURGED audit record (original name, sha256, size, issue, closed_at, retention days) in the same transaction as purged_at; the stored file is removed only after commit.",
+        "Download of a purged attachment returns 410; listings show it as deleted after retention.",
+        "Tests: two banks, 89 vs 91 days, reopened request, dry run, audit chain, non-admin cannot change the setting."
+      ]
+    },
+    {
+      "id": "P10-T2",
+      "phase": 10,
+      "title": "Paste screenshots into the description and comments, with thumbnails and an inline preview",
+      "req": [
+        "N-08",
+        "EX-10"
+      ],
+      "depends_on": [
+        "P10-T1"
+      ],
+      "allow": [
+        "apps/web/src/features/issues/"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "Ctrl+V of an image into the description or a comment adds it as a pending attachment named screenshot-<timestamp>-<n>.png and inserts a [Screenshot n] marker at the cursor; text paste is unaffected.",
+        "Pending images show thumbnails; uploaded CLEAN image attachments show thumbnails on the request; clicking opens an accessible preview dialog (Esc closes).",
+        "Pure helpers with new vitest files; no existing test edited."
+      ]
+    },
+    {
+      "id": "P10-T3",
+      "phase": 10,
+      "title": "Server-side image sanitising: EXIF removal and OCR-based automatic masking with a preview endpoint",
+      "req": [
+        "N-06",
+        "EX-05"
+      ],
+      "depends_on": [
+        "P10-T2"
+      ],
+      "allow": [
+        "services/api/domains/attachments/",
+        "services/api/domains/issues/services.py",
+        "services/api/tests/",
+        "services/api/pyproject.toml",
+        "pyproject.toml",
+        "uv.lock",
+        "contracts/",
+        "apps/web/src/api/generated/",
+        "docs/attachment-masking.md"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "Every uploaded image is re-encoded without metadata (EXIF/GPS/device).",
+        "Tesseract OCR (ben+eng, local, free) via pytesseract finds words; sensitive spans come from the existing masker so admin rules, card, OTP, account, phone, email and NID (incl. Bangla digits) all apply; matching words are covered with black boxes before storage.",
+        "If Tesseract is missing, upload still succeeds, metadata is still stripped and ocr_status=UNAVAILABLE is reported.",
+        "POST /api/attachments/redaction-preview/ returns box coordinates, categories and hidden count without storing anything or returning recognised text.",
+        "Tests use a fake OCR backend."
+      ]
+    },
+    {
+      "id": "P10-T4",
+      "phase": 10,
+      "title": "In-browser box and blur tool with automatic boxes and a check-before-sending notice",
+      "req": [
+        "N-06",
+        "EX-10"
+      ],
+      "depends_on": [
+        "P10-T3"
+      ],
+      "allow": [
+        "apps/web/src/features/issues/"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "Before any image is uploaded (pasted or chosen) the officer sees it in an editor with the automatic boxes from the preview endpoint and the notice 'We hid N items — check before sending.' (or a manual-check notice when OCR is unavailable).",
+        "Box (solid black) and blur (pixelate) tools, undo, keyboard accessible; confirming flattens the edits into the uploaded image.",
+        "States the limits: automatic detection can miss items.",
+        "Pure geometry/notice helpers with new vitest files."
+      ]
+    },
+    {
+      "id": "P10-T5",
+      "phase": 10,
+      "title": "Masking inside PDF, DOCX and XLSX attachments, OCR for scanned pages and Office/PDF metadata removal",
+      "req": [
+        "N-06",
+        "EX-05"
+      ],
+      "depends_on": [
+        "P10-T4"
+      ],
+      "allow": [
+        "services/api/domains/attachments/",
+        "services/api/tests/",
+        "services/api/pyproject.toml",
+        "pyproject.toml",
+        "uv.lock",
+        "contracts/",
+        "apps/web/src/",
+        "docs/attachment-masking.md"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "DOCX paragraphs/tables/headers and XLSX cells are masked with the existing masker; author/last-modified-by and custom properties are cleared.",
+        "PDF pages with a text layer are redacted at the character boxes of sensitive text; pages without text are OCR'd; a redacted PDF is re-rendered so hidden text cannot be recovered; PDF metadata is removed.",
+        "The preview endpoint reports the hidden count for documents and the UI shows it before upload.",
+        "Tests build synthetic documents in code; fake OCR."
+      ]
     }
   ]
 }

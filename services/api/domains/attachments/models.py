@@ -25,3 +25,5 @@ class Attachment(models.Model):
     quarantine_status = models.CharField(max_length=20, default="QUARANTINED")
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
+    sha256 = models.CharField(max_length=64, blank=True, default="")
+    purged_at = models.DateTimeField(null=True, blank=True)

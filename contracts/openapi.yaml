@@ -2637,6 +2637,14 @@ components:
           type: string
           format: date-time
           readOnly: true
+        purged_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        sha256:
+          type: string
+          readOnly: true
       required:
       - comment
       - content_type
@@ -2644,7 +2652,9 @@ components:
       - id
       - issue
       - original_name
+      - purged_at
       - quarantine_status
+      - sha256
       - size
       - uploaded_by
     AttachmentUploadRequest:
@@ -4206,6 +4216,10 @@ components:
           type: integer
           maximum: 365
           minimum: 1
+        attachment_retention_days:
+          type: integer
+          maximum: 3650
+          minimum: 1
     PortalUser:
       type: object
       properties:
@@ -4718,6 +4732,10 @@ components:
         reopen_days:
           type: integer
           maximum: 365
+          minimum: 1
+        attachment_retention_days:
+          type: integer
+          maximum: 3650
           minimum: 1
       required:
       - reopen_days

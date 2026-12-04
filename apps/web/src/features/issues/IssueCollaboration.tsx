@@ -240,7 +240,8 @@ export function AttachmentsPanel({ id, me }: { id: number; me: PortalUser }) {
       <div className="attachment-list">
         {(files.data ?? []).map(item => {
           const download = `/api/attachments/${item.id}/download/`;
-          const image = item.content_type.startsWith('image/');
+          const purged = Boolean(item.purged_at);
+          const image = !purged && item.content_type.startsWith('image/');
           return (
             <article key={item.id} className="attachment-item">
               {image ? (
@@ -249,7 +250,11 @@ export function AttachmentsPanel({ id, me }: { id: number; me: PortalUser }) {
                 <span className={`file-icon large kind-${attachmentKind(item.original_name)}`} aria-hidden="true" />
               )}
               <div className="file-summary">
-                <a href={download}>{item.original_name}</a>
+                {purged ? (
+                  <span>{item.original_name} <span className="chip warn">Deleted after retention period</span></span>
+                ) : (
+                  <a href={download}>{item.original_name}</a>
+                )}
                 <span className="muted">
                   {formatFileSize(item.size)} · Uploaded by{' '}
                   {item.uploaded_by === me.id ? me.full_name : isStaff(me) ? 'a client user' : 'DataSoft staff'}

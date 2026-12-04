@@ -454,7 +454,11 @@ class WorkflowSettingsView(APIView):
         data.is_valid(raise_exception=True)
         setting, _ = WorkflowSettings.objects.get_or_create(pk=1)
         setting.reopen_days = data.validated_data["reopen_days"]
-        setting.save(update_fields=["reopen_days"])
+        fields = ["reopen_days"]
+        if "attachment_retention_days" in data.validated_data:
+            setting.attachment_retention_days = data.validated_data["attachment_retention_days"]
+            fields.append("attachment_retention_days")
+        setting.save(update_fields=fields)
         return Response(WorkflowSettingsSerializer(setting).data)
 
 

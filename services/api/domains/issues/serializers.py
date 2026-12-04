@@ -281,9 +281,12 @@ class DeliverySerializer(TransitionVersionSerializer):
 class WorkflowSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = WorkflowSettings
-        fields = ("reopen_days",)
+        fields = ("reopen_days", "attachment_retention_days")
 
     reopen_days = serializers.IntegerField(min_value=1, max_value=365)
+    attachment_retention_days = serializers.IntegerField(
+        min_value=1, max_value=3650, required=False
+    )
 
 
 class WorkflowAssigneeSerializer(serializers.ModelSerializer):
