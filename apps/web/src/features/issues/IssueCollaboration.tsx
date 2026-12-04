@@ -16,6 +16,7 @@ import {
 } from './attachments';
 import { ThumbnailButton } from './ImagePreviewDialog';
 import { usePasteImages } from './usePasteImages';
+import { useImageCheck } from './useImageCheck';
 import { useObjectUrl } from './useObjectUrl';
 import './attachments.css';
 
@@ -25,6 +26,7 @@ type QueuedFile = {
   status: 'ready' | 'uploading' | 'uploaded' | 'error';
   validationError?: string;
   error?: string;
+  original?: File;
 };
 
 function PendingIcon({ file }: { file: File }) {
@@ -34,12 +36,13 @@ function PendingIcon({ file }: { file: File }) {
   return <span className={`file-icon kind-${attachmentKind(file.name)}`} aria-hidden="true" />;
 }
 
-function queuedFiles(files: File[]): QueuedFile[] {
+function queuedFiles(files: File[], original?: File): QueuedFile[] {
   return files.map((file, index) => {
     const validationError = validateAttachment(file) ?? undefined;
     return {
       key: `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
       file,
+      original,
       status: validationError ? 'error' : 'ready',
       validationError,
       error: validationError,
@@ -51,10 +54,12 @@ function UploadQueue({
   files,
   busy,
   remove,
+  editAgain,
 }: {
   files: QueuedFile[];
   busy: boolean;
   remove: (key: string) => void;
+  editAgain?: (item: QueuedFile) => void;
 }) {
   if (files.length === 0) return null;
   return (
@@ -64,6 +69,7 @@ function UploadQueue({
           <PendingIcon file={item.file} />
           <span className="file-summary">
             <strong>{item.file.name}</strong>
+            {item.original && <span className="checked-chip">Checked</span>}
             <span className="muted">
               {formatFileSize(item.file.size)} · {item.status}
             </span>
@@ -72,6 +78,11 @@ function UploadQueue({
           <button type="button" className="btn small ghost" disabled={busy} onClick={() => remove(item.key)}>
             Remove
           </button>
+          {item.original && editAgain && (
+            <button type="button" className="btn small ghost" disabled={busy} onClick={() => editAgain(item)}>
+              Edit again
+            </button>
+          )}
         </li>
       ))}
     </ul>
@@ -97,7 +108,8 @@ export function CommentsPanel({ id, me }: { id: number; me: PortalUser }) {
   const [postedCommentId, setPostedCommentId] = useState<number | null>(null);
   const [notice, setNotice] = useState('');
   const comments = useComments(id, me);
-  const onPaste = usePasteImages(() => body, setBody, pasted => setFiles(current => [...current, ...queuedFiles(pasted)]));
+  const imageCheck = useImageCheck((added, original) => setFiles(current => [...current, ...queuedFiles(added, original)]));
+  const onPaste = usePasteImages(() => body, setBody, imageCheck.intercept);
   const updateFile = (key: string, change: Partial<QueuedFile>) => {
     setFiles(current => current.map(item => (item.key === key ? { ...item, ...change } : item)));
   };
@@ -176,7 +188,7 @@ export function CommentsPanel({ id, me }: { id: number; me: PortalUser }) {
         <Dropzone
           accept={ATTACHMENT_ACCEPT}
           disabled={add.isPending}
-          onFiles={selected => setFiles(current => [...current, ...queuedFiles(selected)])}
+          onFiles={imageCheck.intercept}
           helper="Optional: attach PNG, JPG, GIF, PDF, TXT, LOG, CSV, ZIP, DOCX, XLSX or PPTX files up to 10 MB."
           label="Attach files to this comment"
         />
@@ -184,6 +196,12 @@ export function CommentsPanel({ id, me }: { id: number; me: PortalUser }) {
           files={files}
           busy={add.isPending}
           remove={key => setFiles(current => current.filter(file => file.key !== key))}
+          editAgain={item =>
+            item.original &&
+            imageCheck.editAgain(item.original, edited =>
+              setFiles(current => current.map(file => (file.key === item.key ? { ...file, file: edited } : file))),
+            )
+          }
         />
         {add.isError && <ErrorState error={add.error} />}
         <div>
@@ -192,6 +210,7 @@ export function CommentsPanel({ id, me }: { id: number; me: PortalUser }) {
           </button>
         </div>
       </form>
+      {imageCheck.dialog}
     </div>
   );
 }
@@ -199,6 +218,7 @@ export function CommentsPanel({ id, me }: { id: number; me: PortalUser }) {
 export function AttachmentsPanel({ id, me }: { id: number; me: PortalUser }) {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<QueuedFile[]>([]);
+  const selectedCheck = useImageCheck((added, original) => setSelected(current => [...current, ...queuedFiles(added, original)]));
   const [commentId, setCommentId] = useState('');
   const [notice, setNotice] = useState('');
   const comments = useComments(id, me);
@@ -296,13 +316,19 @@ export function AttachmentsPanel({ id, me }: { id: number; me: PortalUser }) {
         <Dropzone
           accept={ATTACHMENT_ACCEPT}
           disabled={upload.isPending}
-          onFiles={picked => setSelected(current => [...current, ...queuedFiles(picked)])}
+          onFiles={selectedCheck.intercept}
           helper="PNG, JPG, GIF, PDF, TXT, LOG, CSV, ZIP, DOCX, XLSX or PPTX. Maximum 10 MB per file."
         />
         <UploadQueue
           files={selected}
           busy={upload.isPending}
           remove={key => setSelected(current => current.filter(file => file.key !== key))}
+          editAgain={item =>
+            item.original &&
+            selectedCheck.editAgain(item.original, edited =>
+              setSelected(current => current.map(file => (file.key === item.key ? { ...file, file: edited } : file))),
+            )
+          }
         />
         <label>
           Attach to comment (optional)
@@ -322,6 +348,7 @@ export function AttachmentsPanel({ id, me }: { id: number; me: PortalUser }) {
           </button>
         </div>
       </form>
+      {selectedCheck.dialog}
     </div>
   );
 }

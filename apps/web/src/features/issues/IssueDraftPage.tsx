@@ -31,6 +31,7 @@ import {
 } from './attachments';
 import { ThumbnailButton } from './ImagePreviewDialog';
 import { usePasteImages } from './usePasteImages';
+import { useImageCheck } from './useImageCheck';
 import { useObjectUrl } from './useObjectUrl';
 import './attachments.css';
 
@@ -50,6 +51,7 @@ type QueuedFile = {
   status: 'ready' | 'uploading' | 'uploaded' | 'error';
   validationError?: string;
   error?: string;
+  original?: File;
 };
 
 function serverError(error: unknown): FieldError {
@@ -166,7 +168,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
     },
   });
 
-  const addAttachments = (files: File[]) => {
+  const addAttachments = (files: File[], original?: File) => {
     setAttachments(current => [
       ...current,
       ...files.map((file, index) => {
@@ -174,6 +176,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
         return {
           key: `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
           file,
+          original,
           status: validationError ? ('error' as const) : ('ready' as const),
           validationError,
           error: validationError,
@@ -181,6 +184,8 @@ function DraftForm({ existing }: { existing?: Issue }) {
       }),
     ]);
   };
+
+  const imageCheck = useImageCheck(addAttachments);
 
   const updateAttachment = (key: string, change: Partial<QueuedFile>) => {
     setAttachments(current => current.map(item => (item.key === key ? { ...item, ...change } : item)));
@@ -199,7 +204,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
   const onDescriptionPaste = usePasteImages(
     () => draft.description ?? '',
     value => set('description', value),
-    addAttachments,
+    imageCheck.intercept,
   );
 
   const persist = async (): Promise<Stored> => {
@@ -503,7 +508,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
           <Dropzone
             accept={ATTACHMENT_ACCEPT}
             disabled={save.isPending}
-            onFiles={addAttachments}
+            onFiles={imageCheck.intercept}
             helper="PNG, JPG, GIF, PDF, TXT, LOG, CSV, ZIP, DOCX, XLSX or PPTX. Maximum 10 MB per file."
           />
           {attachments.length > 0 && (
@@ -513,6 +518,7 @@ function DraftForm({ existing }: { existing?: Issue }) {
                   <PendingIcon file={item.file} />
                   <span className="file-summary">
                     <strong>{item.file.name}</strong>
+                    {item.original && <span className="checked-chip">Checked</span>}
                     <span className="muted">
                       {formatFileSize(item.file.size)} · {item.status}
                     </span>
@@ -526,11 +532,22 @@ function DraftForm({ existing }: { existing?: Issue }) {
                   >
                     Remove
                   </button>
+                  {item.original && (
+                    <button
+                      type="button"
+                      className="btn small ghost"
+                      disabled={save.isPending}
+                      onClick={() => imageCheck.editAgain(item.original!, edited => updateAttachment(item.key, { file: edited }))}
+                    >
+                      Edit again
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </fieldset>
+        {imageCheck.dialog}
         {products.isError && <ErrorState error={products.error} />}
         {save.isError && <ErrorState error={save.error} />}
         {hasErrors(errors) && !save.isError && (

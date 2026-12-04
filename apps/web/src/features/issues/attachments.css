@@ -51,3 +51,40 @@
   overflow-wrap: anywhere;
   text-align: center;
 }
+
+.redaction-editor {
+  background: var(--surface, #fff);
+  color: inherit;
+  border-radius: 8px;
+  padding: 1rem;
+  width: min(940px, 100%);
+  max-height: 95vh;
+  overflow: auto;
+}
+.redaction-notice { font-weight: 600; }
+.redaction-toolbar,
+.redaction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+.redaction-actions { justify-content: flex-end; }
+.redaction-toolbar [aria-pressed='true'] { outline: 2px solid currentColor; font-weight: 700; }
+.redaction-canvas-wrap { overflow: auto; }
+.redaction-canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+  border: 1px solid #888;
+}
+.checked-chip {
+  font-size: 0.75rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  margin-left: 0.4rem;
+}
