@@ -1597,6 +1597,37 @@
         "OCR uses installed languages only and can be disabled; the dev launcher finds Tesseract, keeps tests hermetic, and runs the alert job every 15 minutes and the purge daily.",
         "The retention system actor is never a real portal user."
       ]
+    },
+    {
+      "id": "P10-T8",
+      "phase": 10,
+      "title": "Alert flood protection: SLA lookback window, burst summaries and HTTP 429 backoff",
+      "req": [
+        "N-22",
+        "EX-05"
+      ],
+      "depends_on": [
+        "P10-T7"
+      ],
+      "allow": [
+        "services/api/domains/notifications/",
+        "services/api/config/settings.py",
+        "services/api/tests/",
+        "docs/alerts.md"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "Found live 2026-12-05: the first scheduled run queued 89 SLA alerts for the demo backlog and Discord answered 429.",
+        "Only breaches that began within SLA_ALERT_LOOKBACK_DAYS (default 2) are alerted.",
+        "More than SLA_ALERT_MAX_INDIVIDUAL (default 5) new breaches per channel in one run become one summary message; the individual breaches are recorded as summarised and never repeat.",
+        "HTTP 429 waits for Retry-After (bounded 1-3600 s) without using an attempt and stops the run."
+      ]
     }
   ]
 }

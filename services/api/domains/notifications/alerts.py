@@ -57,6 +57,27 @@ class WebhookError(Exception):
     """Delivery failed. The message is safe to show: it never contains the URL."""
 
 
+class WebhookRateLimited(WebhookError):
+    """The platform asked us to slow down (HTTP 429); retry after `retry_after` seconds."""
+
+    def __init__(self, retry_after: float) -> None:
+        super().__init__("HTTP 429")
+        self.retry_after = retry_after
+
+
+def _retry_after(exc: HTTPError) -> float:
+    """Seconds to wait from Retry-After or Discord's JSON body (1-3600, default 30)."""
+    seconds: float | None = None
+    try:
+        seconds = float(exc.headers.get("Retry-After", ""))
+    except (TypeError, ValueError):
+        try:
+            seconds = float(json.loads(exc.read().decode() or "{}").get("retry_after"))
+        except (TypeError, ValueError, AttributeError, OSError):
+            seconds = None
+    return min(3600.0, max(1.0, seconds if seconds is not None else 30.0))
+
+
 def validate_webhook_url(kind: str, url: str) -> None:
     """Accept only HTTPS webhook endpoints of the selected platform (prevents SSRF)."""
     rule = ALLOWED_HOSTS.get(kind)  # type: ignore[call-overload]
@@ -110,13 +131,17 @@ def discord_message(summary: dict[str, Any]) -> dict[str, Any]:
                 "title": f"{summary['reference']} · {summary['title']}"[:256],
                 "url": summary["link"],
                 "color": PRIORITY_COLOURS.get(summary["priority"], 0x667085),
-                "fields": [
-                    {
-                        "name": "Priority",
-                        "value": _priority_label(summary["priority"]),
-                        "inline": True,
-                    }
-                ],
+                "fields": (
+                    [
+                        {
+                            "name": "Priority",
+                            "value": _priority_label(summary["priority"]),
+                            "inline": True,
+                        }
+                    ]
+                    if summary["priority"]
+                    else []
+                ),
             }
         ],
     }
@@ -129,9 +154,9 @@ def _slack_escape(value: str) -> str:
 def slack_message(summary: dict[str, Any]) -> dict[str, Any]:
     heading = EVENTS.get(summary["event"], summary["event"])
     title = _slack_escape(f"{summary['reference']} · {summary['title']}")
-    priority = _priority_label(summary["priority"])
+    priority = f" · Priority: {_priority_label(summary['priority'])}" if summary["priority"] else ""
     return {
-        "text": f"*{heading}*: <{summary['link']}|{title}> · Priority: {priority}",
+        "text": f"*{heading}*: <{summary['link']}|{title}>{priority}",
         "unfurl_links": False,
     }
 
@@ -164,6 +189,8 @@ def post_webhook(url: str, body: dict[str, Any]) -> None:
             if response.status >= 300:
                 raise WebhookError(f"HTTP {response.status}")
     except HTTPError as exc:
+        if exc.code == 429:
+            raise WebhookRateLimited(_retry_after(exc)) from None
         raise WebhookError(f"HTTP {exc.code}") from None
     except (URLError, TimeoutError, OSError) as exc:
         raise WebhookError(type(exc).__name__) from None
@@ -219,34 +246,120 @@ def queue_issue_event_alerts(event: IssueEvent) -> int:
     return 0
 
 
-def queue_sla_breach_alerts() -> int:
-    """Queue one alert per breach: a missed response due date or tentative delivery date."""
+def _breaches(today: Any, earliest: Any) -> list[tuple[Issue, str]]:
     from domains.products.models import ResponseDuePeriod
     from domains.reports.selectors import response_due_date
 
-    if not _channels_for(SLA_BREACHED):
-        return 0
-    today = timezone.localdate()
     periods = dict(ResponseDuePeriod.objects.values_list("priority", "days"))
-    created = 0
+    found: list[tuple[Issue, str]] = []
     rows = Issue.objects.filter(
         Q(status=IssueStatus.SUBMITTED, submitted_at__isnull=False)
         | Q(
             tentative_delivery_date__lt=today,
+            tentative_delivery_date__gte=earliest - timedelta(days=1),
             actual_delivery_at__isnull=True,
             status__in=[IssueStatus.ACCEPTED, IssueStatus.PENDING, IssueStatus.IN_PROGRESS],
         )
     ).order_by("id")
     for issue in rows.iterator():
+        if issue.status == IssueStatus.SUBMITTED and issue.submitted_at is not None:
+            due = response_due_date(issue, periods)
+            # Due dates use the UTC calendar day of submission; allow one day of slack.
+            if due < today and due >= earliest - timedelta(days=1):
+                found.append((issue, f"sla-response:{issue.pk}:{issue.submitted_at.isoformat()}"))
+        elif issue.tentative_delivery_date is not None:
+            found.append(
+                (issue, f"sla-delivery:{issue.pk}:{issue.tentative_delivery_date.isoformat()}")
+            )
+    return found
+
+
+def digest_summary(references: list[str], total: int) -> dict[str, Any]:
+    shown = ", ".join(references[:5])
+    more = f" and {total - 5} more" if total > 5 else ""
+    return {
+        "event": SLA_BREACHED,
+        "reference": f"{total} requests",
+        "title": f"breached their SLA: {shown}{more}",
+        "priority": "",
+        "link": f"{settings.PORTAL_BASE_URL}/",
+    }
+
+
+def queue_sla_breach_alerts() -> int:
+    """Queue alerts for new SLA breaches: a missed response due date or delivery date.
+
+    Only breaches that began within SLA_ALERT_LOOKBACK_DAYS (default 2) are considered;
+    older ones are already on the dashboard's overdue list. When one run finds more than
+    SLA_ALERT_MAX_INDIVIDUAL (default 5) new breaches for a channel, it posts one summary
+    message instead of one message per request, and records the rest as summarised.
+    Returns the number of outbox messages queued for sending.
+    """
+    channels = _channels_for(SLA_BREACHED)
+    if not channels:
+        return 0
+    today = timezone.localdate()
+    lookback = max(1, int(getattr(settings, "SLA_ALERT_LOOKBACK_DAYS", 2)))
+    limit = max(1, int(getattr(settings, "SLA_ALERT_MAX_INDIVIDUAL", 5)))
+    breaches = _breaches(today, today - timedelta(days=lookback))
+    if not breaches:
+        return 0
+    queued = 0
+    now = timezone.now()
+    for channel in channels:
+        keys = {f"alert:{channel.pk}:{key}": (issue, key) for issue, key in breaches}
+        existing = set(
+            OutboxMessage.objects.filter(idempotency_key__in=list(keys)).values_list(
+                "idempotency_key", flat=True
+            )
+        )
+        pending = [(full, *keys[full]) for full in keys if full not in existing]
+        if not pending:
+            continue
         with transaction.atomic():
-            if issue.status == IssueStatus.SUBMITTED and issue.submitted_at is not None:
-                if response_due_date(issue, periods) < today:
-                    key = f"sla-response:{issue.pk}:{issue.submitted_at.isoformat()}"
-                    created += queue_alert(issue, SLA_BREACHED, key)
-            elif issue.tentative_delivery_date is not None:
-                key = f"sla-delivery:{issue.pk}:{issue.tentative_delivery_date.isoformat()}"
-                created += queue_alert(issue, SLA_BREACHED, key)
-    return created
+            if len(pending) <= limit:
+                for full, issue, _key in pending:
+                    body = render(channel.kind, _summary(issue, SLA_BREACHED))
+                    _, created = OutboxMessage.objects.get_or_create(
+                        idempotency_key=full,
+                        defaults={
+                            "channel": OutboxMessage.Channel.WEBHOOK,
+                            "alert_channel": channel,
+                            "payload": {"kind": channel.kind, "body": body},
+                            "next_attempt_at": now,
+                        },
+                    )
+                    queued += created
+            else:
+                references = [issue.reference or f"#{issue.pk}" for _full, issue, _key in pending]
+                digest_key = f"alert:{channel.pk}:sla-digest:{now.isoformat()}"
+                body = render(channel.kind, digest_summary(references, len(pending)))
+                OutboxMessage.objects.create(
+                    idempotency_key=digest_key,
+                    channel=OutboxMessage.Channel.WEBHOOK,
+                    alert_channel=channel,
+                    payload={"kind": channel.kind, "body": body},
+                    next_attempt_at=now,
+                )
+                # Each breach is delivered through the summary; record it so it is never
+                # posted again on its own.
+                OutboxMessage.objects.bulk_create(
+                    [
+                        OutboxMessage(
+                            idempotency_key=full,
+                            channel=OutboxMessage.Channel.WEBHOOK,
+                            alert_channel=channel,
+                            payload={"summarised_in": digest_key},
+                            status=OutboxMessage.Status.SENT,
+                            next_attempt_at=now,
+                        )
+                        for full, _issue, _key in pending
+                    ],
+                    ignore_conflicts=True,
+                )
+                queued += 1
+            transaction.on_commit(dispatch_soon)
+    return queued
 
 
 def dispatch_soon() -> None:

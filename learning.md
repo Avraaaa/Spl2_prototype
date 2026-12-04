@@ -126,3 +126,4 @@ Requirements source: `docs/requirements/qfd.md`. Plan: `implementation.md`. Task
 - `mask_sensitive` queries admin MaskingPatterns on every call; wrap batch work (documents, OCR lines) in `masking_rules_cached()`.
 - `AuditRecord.actor` is non-null: system jobs use the inactive, account-less `system-retention` user, which refuses to run if a portal user ever takes that name.
 - Discord's edge rejects the default `Python-urllib` user agent; webhook posts set `User-Agent: DataSoftPortalAlerts/1.0`. The webhook URL is a credential: write-only in the API, never in outbox rows, logs or the repo.
+- **First live SLA run flooded Discord (2026-12-05):** 89 alerts for the demo backlog, Discord returned 429. Any job that alerts on existing data needs a lookback window and a burst summary; never assume an empty backlog. Simulate on real data inside `transaction.atomic()` + `set_rollback(True)` before enabling.

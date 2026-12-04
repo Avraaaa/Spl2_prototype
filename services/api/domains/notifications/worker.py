@@ -121,7 +121,10 @@ def process_due(*, limit: int = 100) -> int:
     return processed
 
 
-def _send_webhook_claimed(message_id: int, lease: datetime, *, max_attempts: int) -> bool:
+RATE_LIMITED = "rate_limited"
+
+
+def _send_webhook_claimed(message_id: int, lease: datetime, *, max_attempts: int) -> bool | str:
     """Deliver one claimed team chat alert while its row stays locked (as for email)."""
     from . import alerts
 
@@ -142,6 +145,15 @@ def _send_webhook_claimed(message_id: int, lease: datetime, *, max_attempts: int
         else:
             try:
                 alerts.post_webhook(channel.webhook_url, current.payload["body"])
+            except alerts.WebhookRateLimited as exc:
+                # Not a failure: wait as long as the platform asks, without using an attempt.
+                current.attempts -= 1
+                current.next_attempt_at = timezone.now() + timedelta(seconds=exc.retry_after)
+                current.last_error = "HTTP 429"
+                current.save(
+                    update_fields=["attempts", "next_attempt_at", "locked_until", "last_error"]
+                )
+                return RATE_LIMITED
             except Exception as exc:
                 # WebhookError text is a status code; other exceptions keep only their type.
                 error = str(exc) if isinstance(exc, alerts.WebhookError) else type(exc).__name__
@@ -186,6 +198,10 @@ def process_due_webhooks(*, limit: int = 100) -> int:
             lease = now + timedelta(seconds=lease_seconds)
             message.locked_until = lease
             message.save(update_fields=["locked_until"])
-        if _send_webhook_claimed(message.pk, lease, max_attempts=max_attempts):
+        outcome = _send_webhook_claimed(message.pk, lease, max_attempts=max_attempts)
+        if outcome == RATE_LIMITED:
+            # Stop this run; the remaining alerts go out after the requested wait.
+            break
+        if outcome:
             processed += 1
     return processed

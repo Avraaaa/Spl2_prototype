@@ -105,6 +105,8 @@ VERIFICATION_REMINDER_DAYS = int(os.getenv("VERIFICATION_REMINDER_DAYS", "3"))
 # Discord/Slack alerts: outbox delivery, plus a best-effort immediate send after commit.
 ALERT_WEBHOOKS_ENABLED = os.getenv("ALERT_WEBHOOKS_ENABLED", "1") == "1"
 ALERT_WEBHOOKS_IMMEDIATE = os.getenv("ALERT_WEBHOOKS_IMMEDIATE", "1") == "1"
+SLA_ALERT_LOOKBACK_DAYS = int(os.getenv("SLA_ALERT_LOOKBACK_DAYS", "2"))
+SLA_ALERT_MAX_INDIVIDUAL = int(os.getenv("SLA_ALERT_MAX_INDIVIDUAL", "5"))
 OUTBOX_MAX_ATTEMPTS = int(os.getenv("OUTBOX_MAX_ATTEMPTS", "5"))
 OUTBOX_LEASE_SECONDS = int(os.getenv("OUTBOX_LEASE_SECONDS", "60"))
 LOGIN_RATE_PER_MINUTE = int(os.getenv("LOGIN_RATE_PER_MINUTE", "10"))
