@@ -11,6 +11,10 @@ dependencies = [
   "gunicorn>=23,<26",
   "pillow>=13.0.0",
   "pytesseract>=0.3.13",
+  "pypdfium2>=5.15.2",
+  "pypdf>=7.2.0",
+  "python-docx>=1.2.0",
+  "openpyxl>=3.1.5",
 ]
 
 [tool.uv]

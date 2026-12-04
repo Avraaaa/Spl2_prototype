@@ -16,6 +16,7 @@ import {
 } from './attachments';
 import { ThumbnailButton } from './ImagePreviewDialog';
 import { usePasteImages } from './usePasteImages';
+import { DocumentCheckNotice } from './DocumentCheckNotice';
 import { useImageCheck } from './useImageCheck';
 import { useObjectUrl } from './useObjectUrl';
 import './attachments.css';
@@ -74,6 +75,7 @@ function UploadQueue({
               {formatFileSize(item.file.size)} · {item.status}
             </span>
             {item.error && <span className="field-error">{item.error}</span>}
+            <DocumentCheckNotice file={item.file} />
           </span>
           <button type="button" className="btn small ghost" disabled={busy} onClick={() => remove(item.key)}>
             Remove

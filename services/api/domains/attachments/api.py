@@ -19,6 +19,7 @@ from domains.issues.services import mask_extracted_text, safe_original_text
 from domains.tenants.models import OrganizationKind
 from domains.tenants.selectors import get_authorized_object_or_404, portal_organization
 
+from .documents import DOCUMENT_SUFFIXES, UnreadableDocument, sanitize_document
 from .models import Attachment
 from .redaction import sanitize_image
 
@@ -174,6 +175,21 @@ class IssueAttachmentListView(APIView):
             contents = sanitized.data
             auto_redacted_count = sanitized.hidden_count
             ocr_status = sanitized.ocr_status
+        if suffix in DOCUMENT_SUFFIXES and quarantine_status == "CLEAN":
+            try:
+                document = sanitize_document(contents, suffix)
+            except UnreadableDocument:
+                # Fail open but visibly: the file is stored as sent and flagged as
+                # not checked, so the UI can tell the user to cover things themselves.
+                ocr_status = "UNAVAILABLE"
+            except ValueError as exc:
+                raise ValidationError({"file": str(exc)}) from exc
+            else:
+                if len(document.data) > MAX_FILE_SIZE:
+                    raise ValidationError({"file": "Masked document is larger than 10 MB."})
+                contents = document.data
+                auto_redacted_count = document.hidden_count
+                ocr_status = document.ocr_status
         masked_text = None
         if Path(upload.name).suffix.lower() in {".txt", ".csv", ".log"}:
             try:
@@ -303,6 +319,16 @@ class RedactionPreviewRequestSerializer(serializers.Serializer):
     file = serializers.FileField(allow_empty_file=True)
 
 
+def document_notice(hidden_count: int, ocr_status: str) -> str:
+    if hidden_count > 0:
+        notice = f"We hid {hidden_count} items in this document — check before sending."
+    else:
+        notice = "We found nothing to hide automatically in this document — check before sending."
+    if ocr_status == "UNAVAILABLE":
+        notice += " Some scanned pages could not be checked automatically."
+    return notice
+
+
 def preview_notice(hidden_count: int, ocr_status: str) -> str:
     if ocr_status == "UNAVAILABLE":
         return "Automatic check unavailable — cover anything sensitive yourself before sending."
@@ -360,5 +386,25 @@ class AttachmentRedactionPreviewView(APIView):
                     for b in result.boxes
                 ],
             )
+        if suffix in DOCUMENT_SUFFIXES:
+            try:
+                document = sanitize_document(upload.read(), suffix)
+            except UnreadableDocument:
+                payload["ocr_status"] = "UNAVAILABLE"
+                payload["notice"] = (
+                    "We could not check this document automatically — "
+                    "cover anything sensitive yourself before sending."
+                )
+                return Response(payload)
+            except ValueError as exc:
+                raise ValidationError({"file": str(exc)}) from exc
+            payload.update(
+                hidden_count=document.hidden_count,
+                ocr_status=document.ocr_status,
+                width=0,
+                height=0,
+            )
+            payload["notice"] = document_notice(document.hidden_count, document.ocr_status)
+            return Response(payload)
         payload["notice"] = preview_notice(payload["hidden_count"], payload["ocr_status"])
         return Response(payload)

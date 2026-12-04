@@ -38,3 +38,12 @@ Automatic detection can miss items: low contrast, small or stylised text, handwr
 poor Bangla recognition all reduce accuracy. Always check the result, and use the manual
 box tool as the backup. Scanned PDFs are handled in a later task and reuse the same
 `detect_boxes`/`draw_boxes` functions.
+
+## Documents (PDF, DOCX, XLSX)
+
+Uploaded and previewed documents are checked on the server with the same masker as text and images (built-in rules plus administrator masking patterns). Nothing is stored by the preview endpoint.
+
+- **DOCX**: text in the body, tables, headers, footers, footnotes, comments and tracked deletions is masked. Where a paragraph changed, the masked text is written into its first run, so formatting inside that paragraph may be simplified. Author, last-modified-by, title, subject, keywords, category and comments are cleared; custom properties, thumbnails and the Company/Manager fields are removed.
+- **XLSX**: every text cell and cell comment is masked; numeric cells whose digits the masker would hide (for example a 16-digit card stored as a number) are replaced with the masked text. Formulas are left unchanged. The same document properties are cleared. Re-saving with openpyxl may drop charts and images.
+- **PDF**: text-layer pages are masked from the extracted text. If anything is hidden, every page is re-rendered as an image (about 144 dpi) with black boxes and saved as an image-only PDF, so hidden text cannot be recovered; the text layer is lost in that case. Pages with no text layer (scans) go through OCR; if OCR is unavailable the document is still accepted and marked `UNAVAILABLE`. PDFs without anything to hide are rewritten with author, producer and XMP metadata removed and keep their text. Rotated pages with a match are blacked out completely.
+- **Limits**: encrypted PDFs are rejected, PDFs have at most 200 pages, and the masked result must stay under 10 MB. Embedded images in Office files are not OCR'd or stripped of EXIF. PPTX files are not masked. Automatic masking can miss items, so users are always told to check the document.

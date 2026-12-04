@@ -88,3 +88,5 @@
   padding: 0 0.5rem;
   margin-left: 0.4rem;
 }
+.document-check { font-size: 0.8rem; }
+.document-check.failed { font-style: italic; }
