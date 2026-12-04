@@ -23,6 +23,11 @@ node scripts/dev.mjs purge-attachments
 ```
 The job is idempotent and safe to run repeatedly.
 
+## Automatic runs in development
+
+`node scripts/dev.mjs` runs the purge two minutes after start and then every 24 hours while the
+app is running. On a server that is not started through the launcher, schedule it as below.
+
 ## Windows Task Scheduler (daily at 02:30)
 ```
 schtasks /Create /SC DAILY /ST 02:30 /TN "DataSoft Attachment Retention" ^

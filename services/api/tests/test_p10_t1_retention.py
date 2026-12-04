@@ -1,12 +1,14 @@
 """P10-T1 attachment retention purge."""
 
 import hashlib
+import io
 from datetime import timedelta
 from pathlib import Path
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
+from PIL import Image
 
 from domains.attachments import retention
 from domains.attachments.models import Attachment
@@ -46,10 +48,17 @@ def make_issue(org, user, ref, *, days_closed=None, status=IssueStatus.CLOSED):
     )
 
 
-def upload(issue, user, content=b"synthetic evidence", name="evidence.pdf"):
+def synthetic_pdf() -> bytes:
+    # Unreadable documents are rejected (fail closed), so upload a real one-page PDF.
+    out = io.BytesIO()
+    Image.new("RGB", (60, 40), "white").save(out, "PDF")
+    return out.getvalue()
+
+
+def upload(issue, user, name="evidence.pdf"):
     response = client_for(user).post(
         f"/api/issues/{issue.pk}/attachments/",
-        {"file": SimpleUploadedFile(name, b"%PDF-1.4 " + content)},
+        {"file": SimpleUploadedFile(name, synthetic_pdf())},
         format="multipart",
     )
     assert response.status_code == 201

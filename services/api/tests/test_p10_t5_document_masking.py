@@ -248,11 +248,13 @@ def test_corrupt_docx_rejected_and_nothing_stored(issue, officer_a):
     assert Attachment.objects.count() == 0
 
 
-def test_unparseable_document_is_flagged_not_checked(issue, officer_a):
+def test_unparseable_document_is_rejected_not_stored_unchecked(issue, officer_a):
+    # Owner decision 2026-12-04: fail closed. A document that cannot be read cannot be
+    # checked, so it is rejected instead of being stored unmasked.
     response = post(issue, officer_a, "odd.pdf", b"%PDF-1.4 not really a pdf")
-    assert response.status_code == 201, response.content
-    assert response.json()["ocr_status"] == "UNAVAILABLE"
-    assert response.json()["auto_redacted_count"] == 0
+    assert response.status_code == 400, response.content
+    assert "could not open this document" in str(response.json())
+    assert Attachment.objects.count() == 0
 
 
 def test_upload_stores_sanitised_bytes_and_preview_stores_nothing(issue, officer_a):

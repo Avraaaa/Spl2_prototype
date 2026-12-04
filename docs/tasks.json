@@ -1562,6 +1562,41 @@
         "One formatter per platform; messages carry only reference, title, priority and link; Discord mentions disabled and Slack control sequences escaped.",
         "Admin page with Send test; tests with a fake transport."
       ]
+    },
+    {
+      "id": "P10-T7",
+      "phase": 10,
+      "title": "Attachment masking follow-ups: fail closed on unreadable documents, structure-preserving Office masking, animated GIFs, OCR setup and scheduled jobs",
+      "req": [
+        "N-06",
+        "EX-05"
+      ],
+      "depends_on": [
+        "P10-T6"
+      ],
+      "allow": [
+        "services/api/domains/attachments/",
+        "services/api/domains/issues/services.py",
+        "services/api/tests/",
+        "apps/web/src/features/issues/",
+        "scripts/dev.mjs",
+        "docs/",
+        "learning.md"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "Owner decision 2026-12-04: unreadable PDF/DOCX/XLSX uploads and previews are rejected with 400 instead of being stored unmasked (test_p10_t5 and test_p10_t1 updated by owner authorisation).",
+        "DOCX/XLSX are masked in their XML parts so charts, images, styles and run formatting survive; caches are swept; entities are not expanded; zip bombs rejected.",
+        "Animated GIFs keep all frames with each frame masked; the editor sends an unedited GIF unchanged.",
+        "OCR uses installed languages only and can be disabled; the dev launcher finds Tesseract, keeps tests hermetic, and runs the alert job every 15 minutes and the purge daily.",
+        "The retention system actor is never a real portal user."
+      ]
     }
   ]
 }

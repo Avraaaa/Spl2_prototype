@@ -44,3 +44,11 @@ export function outputMime(name: string): 'image/png' | 'image/jpeg' {
 export function summaryText(auto: number, manual: number): string {
   return `${auto} automatic, ${manual} added by you`;
 }
+
+/**
+ * Animated GIFs are masked frame by frame on the server. Without manual edits the
+ * original file is sent so the animation survives; drawing flattens it to a still PNG.
+ */
+export function sendOriginal(name: string, manualEdits: number): boolean {
+  return name.toLowerCase().endsWith('.gif') && manualEdits === 0;
+}

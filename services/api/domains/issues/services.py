@@ -1,6 +1,9 @@
 """Bank-owned draft writes and the officer's atomic submission action."""
 
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import partial
 
 from django.contrib.auth.models import User
@@ -83,6 +86,31 @@ TRANSACTION_REFERENCE = re.compile(
     r"order\s*(?:no\.?|number|id))\s*[:#-]?\s*(?:[A-Z0-9-]{1,})"
 )
 MAX_CUSTOM_PATTERN_SCAN = 20_000
+_cached_rules: ContextVar[list[tuple[str, str]] | None] = ContextVar(
+    "masking_rules_cache", default=None
+)
+
+
+def _masking_rules() -> list[tuple[str, str]]:
+    cached = _cached_rules.get()
+    if cached is not None:
+        return cached
+    from .models import MaskingPattern
+
+    return list(
+        MaskingPattern.objects.filter(is_active=True).values_list("pattern", "replacement")[:20]
+    )
+
+
+@contextmanager
+def masking_rules_cached() -> Iterator[None]:
+    """Load administrator masking rules once for a batch (e.g. every cell of a document)."""
+    token = _cached_rules.set(None)
+    _cached_rules.set(_masking_rules())
+    try:
+        yield
+    finally:
+        _cached_rules.reset(token)
 
 
 def is_officer(user: User) -> bool:
@@ -149,15 +177,12 @@ def _mask_nid_in_context(value: str) -> str:
 
 def mask_sensitive(value: str) -> str:
     """Mask common sensitive values before persistence; human review is still needed."""
-    from .models import MaskingPattern
-
     prefix = value[:MAX_CUSTOM_PATTERN_SCAN]
     suffix = value[MAX_CUSTOM_PATTERN_SCAN:]
-    for rule in MaskingPattern.objects.filter(is_active=True).only("pattern", "replacement")[:20]:
+    for pattern, replacement in _masking_rules():
         try:
-            replacement = rule.replacement
             prefix = re.sub(
-                rule.pattern,
+                pattern,
                 partial(_replace_with_configured_value, replacement=replacement),
                 prefix,
             )

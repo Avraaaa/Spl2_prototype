@@ -26,6 +26,10 @@ from .redaction import sanitize_image
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif"}
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
+UNREADABLE_DOCUMENT = (
+    "We could not open this document to check it for sensitive details. "
+    "Save it again (or export it as PDF) and try once more."
+)
 MIME_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -178,10 +182,10 @@ class IssueAttachmentListView(APIView):
         if suffix in DOCUMENT_SUFFIXES and quarantine_status == "CLEAN":
             try:
                 document = sanitize_document(contents, suffix)
-            except UnreadableDocument:
-                # Fail open but visibly: the file is stored as sent and flagged as
-                # not checked, so the UI can tell the user to cover things themselves.
-                ocr_status = "UNAVAILABLE"
+            except UnreadableDocument as exc:
+                # Fail closed: a document that cannot be read cannot be checked for
+                # sensitive values, so it is never stored as sent.
+                raise ValidationError({"file": UNREADABLE_DOCUMENT}) from exc
             except ValueError as exc:
                 raise ValidationError({"file": str(exc)}) from exc
             else:
@@ -389,13 +393,8 @@ class AttachmentRedactionPreviewView(APIView):
         if suffix in DOCUMENT_SUFFIXES:
             try:
                 document = sanitize_document(upload.read(), suffix)
-            except UnreadableDocument:
-                payload["ocr_status"] = "UNAVAILABLE"
-                payload["notice"] = (
-                    "We could not check this document automatically — "
-                    "cover anything sensitive yourself before sending."
-                )
-                return Response(payload)
+            except UnreadableDocument as exc:
+                raise ValidationError({"file": UNREADABLE_DOCUMENT}) from exc
             except ValueError as exc:
                 raise ValidationError({"file": str(exc)}) from exc
             payload.update(

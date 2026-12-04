@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { previewRedaction, type RedactionPreview } from './attachments';
-import { normaliseRect, summaryText, type Rect } from './redactionGeometry';
+import { normaliseRect, summaryText, type Rect, sendOriginal } from './redactionGeometry';
 import { drawRedacted, flattenToFile, loadImage, naturalSize, type ImageSource } from './redactionRender';
 import './attachments.css';
 
@@ -103,7 +103,9 @@ export function RedactionEditor({ file, onDone, onCancel }: Props) {
     if (!source || !natural) return;
     setSending(true);
     try {
-      onDone(await flattenToFile(file, source, natural, blurs, [...autoBoxes, ...manualBoxes]));
+      // The server re-applies the automatic boxes to every frame of an unedited GIF.
+      if (sendOriginal(file.name, edits.length)) onDone(file);
+      else onDone(await flattenToFile(file, source, natural, blurs, [...autoBoxes, ...manualBoxes]));
     } catch {
       setLoadError('Could not prepare the image. Try again or cancel.');
       setSending(false);
@@ -126,6 +128,11 @@ export function RedactionEditor({ file, onDone, onCancel }: Props) {
         <p className="muted">
           Automatic black boxes cannot be removed. Draw with a mouse or finger to cover anything else; drawing needs a pointer.
         </p>
+        {file.name.toLowerCase().endsWith('.gif') && (
+          <p className="muted">
+            Animated GIFs keep their animation, with every frame checked by the server. Drawing on one turns it into a still image.
+          </p>
+        )}
         {loadError && <p className="alert error" role="alert">{loadError}</p>}
         <div className="redaction-toolbar">
           <button type="button" className="btn small" aria-pressed={tool === 'box'} onClick={() => setTool('box')}>

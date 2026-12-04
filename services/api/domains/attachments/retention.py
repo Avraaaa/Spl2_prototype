@@ -28,7 +28,16 @@ def file_sha256(attachment: Attachment) -> str:
     return digest.hexdigest()
 
 
+class SystemActorConflict(RuntimeError):
+    """A portal user holds the reserved system username; refuse to attribute to them."""
+
+
 def _system_actor() -> Any:
+    """Inactive, password-less user with no portal account that records system purges.
+
+    It cannot sign in and is not listed in user administration (which shows only users
+    with a portal account). A real portal user with the same username is never used.
+    """
     user_model = get_user_model()
     user, created = user_model.objects.get_or_create(
         username=SYSTEM_USERNAME, defaults={"is_active": False}
@@ -36,6 +45,8 @@ def _system_actor() -> Any:
     if created:
         user.set_unusable_password()
         user.save(update_fields=["password"])
+    if hasattr(user, "account") or user.is_active or user.has_usable_password():
+        raise SystemActorConflict(f"The username {SYSTEM_USERNAME!r} is reserved.")
     return user
 
 

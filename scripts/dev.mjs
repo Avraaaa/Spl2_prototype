@@ -35,6 +35,7 @@ if (existsSync(envFile)) {
   }
   console.log(`Loaded .env variables: ${Object.keys(fileEnv).join(', ') || '(none)'}`);
 }
+const tesseractExe = 'C:/Program Files/Tesseract-OCR/tesseract.exe';
 const devDefaults = {
   DJANGO_DEBUG: '1',
   DJANGO_SECRET_KEY: 'local-dev-only-not-a-secret',
@@ -52,11 +53,19 @@ const devDefaults = {
   ML_SERVICE_URL: 'http://127.0.0.1:8001',
   ML_SHARED_TOKEN: 'local-dev-ml-token-not-a-secret',
   PYTHONUTF8: '1',
+  // Local OCR for attachment masking (docs/attachment-masking.md). Without Tesseract the
+  // app still runs and tells users to cover sensitive details themselves.
+  ...(existsSync(tesseractExe) ? { TESSERACT_CMD: tesseractExe } : {}),
+  ...(existsSync(resolve(root, 'models', 'tessdata')) ? { TESSDATA_PREFIX: resolve(root, 'models', 'tessdata') } : {}),
 };
 const env = { ...devDefaults, ...fileEnv, ...process.env };
 const hermeticEnv = Object.fromEntries(Object.entries(env).filter(([key]) =>
   key !== 'RESEND_API_KEY' && !key.startsWith('EMAIL_DELIVERY_') && key !== 'ML_SERVICE_URL' && key !== 'ML_SHARED_TOKEN'));
 hermeticEnv.ML_MODEL_ENABLED = '0';
+// Tests use a fake OCR backend; never call the real engine from a test run.
+hermeticEnv.OCR_ENABLED = '0';
+delete hermeticEnv.TESSERACT_CMD;
+delete hermeticEnv.TESSDATA_PREFIX;
 
 const api = ['uv', 'run', '--locked', '--package', 'datasoft-api'];
 const manage = (...a) => [...api, 'python', 'services/api/manage.py', ...a];
@@ -101,6 +110,33 @@ async function sequence(list, childEnv = env) {
   }
 }
 
+/**
+ * Background jobs while the dev app runs: team chat alerts (SLA check + outbox) every
+ * ALERTS_INTERVAL_MINUTES (default 15) and the attachment retention purge every 24 hours.
+ * Production should schedule the same commands (docs/alerts.md, docs/attachment-retention.md).
+ */
+function scheduleJobs() {
+  const running = new Set();
+  const job = (name, steps) => async () => {
+    if (running.has(name)) return;
+    running.add(name);
+    try {
+      for (const argv of steps) {
+        const code = await new Promise(res => start(argv, name).on('exit', c => res(c ?? 1)));
+        if (code !== 0) { console.error(`[${name}] exited with ${code}`); break; }
+      }
+    } finally {
+      running.delete(name);
+    }
+  };
+  const minutes = Math.max(1, Number(env.ALERTS_INTERVAL_MINUTES ?? 15) || 15);
+  const alerts = job('alerts', [manage('check_sla_alerts'), manage('process_outbox')]);
+  const purge = job('purge', [manage('purge_expired_attachments')]);
+  setTimeout(alerts, 60_000);
+  setTimeout(purge, 120_000);
+  return [setInterval(alerts, minutes * 60_000), setInterval(purge, 24 * 60 * 60_000)];
+}
+
 const [cmd = 'all', ...rest] = process.argv.slice(2);
 if (cmd === 'manage') await sequence([manage(...rest)]);
 else if (cmd === 'alerts') await sequence([manage('check_sla_alerts'), manage('process_outbox')]);
@@ -110,7 +146,9 @@ else if (cmd === 'all') {
   await sequence(commands.migrate);
   const children = [start(commands.api[0], 'api'), start(commands.web[0], 'web'), start(commands.ml[0], 'ml')];
   console.log('API http://127.0.0.1:8000/api/health/  |  Web http://localhost:5173  |  ML http://127.0.0.1:8001/health  (Ctrl+C to stop)');
-  const stop = () => { for (const c of children) c.kill(); process.exit(0); };
+  console.log(`Jobs: alerts every ${Math.max(1, Number(env.ALERTS_INTERVAL_MINUTES ?? 15) || 15)} min, attachment purge daily.`);
+  const timers = scheduleJobs();
+  const stop = () => { for (const t of timers) clearInterval(t); for (const c of children) c.kill(); process.exit(0); };
   process.on('SIGINT', stop);
   for (const c of children) c.on('exit', code => { if (code) console.error(`a service exited with ${code}`); });
 } else if (commands[cmd]) await sequence(commands[cmd], ['test', 'lint'].includes(cmd) ? hermeticEnv : env);

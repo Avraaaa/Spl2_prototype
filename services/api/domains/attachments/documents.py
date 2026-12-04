@@ -11,14 +11,15 @@ from __future__ import annotations
 import io
 import logging
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Any
-from zipfile import ZipFile
+from zipfile import ZIP_DEFLATED, BadZipFile, ZipFile
 
 from lxml import etree
 from PIL import Image
 
 from . import redaction
-from .redaction import Box, OcrUnavailable, sensitive_spans
+from .redaction import Box, OcrUnavailable, sensitive_replacements, sensitive_spans
 
 logger = logging.getLogger(__name__)
 
@@ -51,35 +52,185 @@ def mask(text: str) -> str:
     return mask_sensitive(text)
 
 
+# Office files are edited part by part in their XML, so charts, images, styles and
+# formatting survive; only text that the masker changes is touched.
+MAX_UNCOMPRESSED_BYTES = 100 * 1024 * 1024
+CORE_FIELDS = {
+    "creator",
+    "lastModifiedBy",
+    "title",
+    "subject",
+    "description",
+    "keywords",
+    "category",
+    "identifier",
+    "contentStatus",
+    "language",
+    "version",
+}
+# Parts whose text is structural (names, styles); masking would corrupt the file.
+SWEEP_EXCLUDED = (
+    "[Content_Types].xml",
+    "xl/workbook.xml",
+    "xl/styles.xml",
+    "xl/calcChain.xml",
+    "word/styles.xml",
+    "word/settings.xml",
+    "word/fontTable.xml",
+    "word/webSettings.xml",
+    "word/numbering.xml",
+)
+_PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=False)
+
+
+def _parse(content: bytes) -> Any:
+    return etree.fromstring(content, parser=_PARSER)
+
+
+def _serialize(root: Any) -> bytes:
+    return etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True)
+
+
+def _localname(element: Any) -> str:
+    return etree.QName(element).localname if isinstance(element.tag, str) else ""
+
+
 def strip_office_extras(zip_bytes: bytes) -> bytes:
-    """Drop custom properties and thumbnails, and clear Company/Manager in app.xml."""
+    """Drop custom properties and thumbnails; clear author fields in core.xml and
+    Company/Manager in app.xml."""
     out = io.BytesIO()
-    with ZipFile(io.BytesIO(zip_bytes)) as source, ZipFile(out, "w") as target:
+    with ZipFile(io.BytesIO(zip_bytes)) as source, ZipFile(out, "w", ZIP_DEFLATED) as target:
         for info in source.infolist():
             name = info.filename
             if name in DROPPED_PARTS:
                 continue
             content = source.read(name)
-            if name == "docProps/app.xml":
-                root = etree.fromstring(content)
+            if name in ("docProps/app.xml", "docProps/core.xml"):
+                fields = APP_FIELDS if name.endswith("app.xml") else CORE_FIELDS
+                root = _parse(content)
                 for element in list(root):
-                    if etree.QName(element).localname in APP_FIELDS:
+                    if _localname(element) in fields:
                         root.remove(element)
-                content = etree.tostring(root, xml_declaration=True, encoding="UTF-8")
-            elif name == "[Content_Types].xml":
-                root = etree.fromstring(content)
+                content = _serialize(root)
+            elif name in ("[Content_Types].xml", "_rels/.rels"):
+                attribute = "PartName" if name.startswith("[") else "Target"
+                root = _parse(content)
                 for element in list(root):
-                    if element.get("PartName", "").lstrip("/") in DROPPED_PARTS:
+                    if element.get(attribute, "").lstrip("/") in DROPPED_PARTS:
                         root.remove(element)
-                content = etree.tostring(root, xml_declaration=True, encoding="UTF-8")
-            elif name == "_rels/.rels":
-                root = etree.fromstring(content)
-                for element in list(root):
-                    if element.get("Target", "").lstrip("/") in DROPPED_PARTS:
-                        root.remove(element)
-                content = etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+                content = _serialize(root)
             target.writestr(info, content)
     return out.getvalue()
+
+
+def mask_text_nodes(nodes: list[Any]) -> int:
+    """Mask the text spread over `nodes` (one logical string, e.g. a paragraph's runs).
+
+    Each replacement goes into the node where the sensitive value starts and the rest
+    of the value is removed from the following nodes, so every run keeps its formatting.
+    Returns the number of sensitive values replaced.
+    """
+    texts = [node.text or "" for node in nodes]
+    edits = sensitive_replacements("".join(texts))
+    if not edits:
+        return 0
+    starts: list[int] = []
+    position = 0
+    for text in texts:
+        starts.append(position)
+        position += len(text)
+    lengths = [len(text) for text in texts]
+    for start, end, _category, replacement in reversed(edits):
+        placed = False
+        for index, node_start in enumerate(starts):
+            node_end = node_start + lengths[index]
+            if lengths[index] == 0 or node_end <= start or node_start >= end:
+                continue
+            local_start = max(start, node_start) - node_start
+            local_end = min(end, node_end) - node_start
+            current = texts[index]
+            texts[index] = (
+                current[:local_start] + ("" if placed else replacement) + current[local_end:]
+            )
+            placed = True
+    for node, text in zip(nodes, texts, strict=True):
+        if node.text != text:
+            node.text = text
+            if _localname(node) == "t":
+                node.set(f"{{{XML_NS}}}space", "preserve")
+    return len(edits)
+
+
+def _sweep(root: Any) -> bool:
+    """Mask cached copies of values (charts, pivot caches, drawings) in any XML part."""
+    changed = False
+    for element in root.iter():
+        if not isinstance(element.tag, str):
+            continue
+        if element.text and len(element) == 0:
+            masked = _masked_scalar(element.text)
+            if masked is not None:
+                element.text = masked
+                changed = True
+        value = element.get("v")
+        if value:
+            masked = _masked_scalar(value)
+            if masked is not None:
+                element.set("v", masked)
+                changed = True
+    return changed
+
+
+def _number_digits(value: str) -> str | None:
+    try:
+        number = Decimal(value.strip())
+    except (InvalidOperation, ValueError):
+        return None
+    if not number.is_finite() or number != number.to_integral_value():
+        return None
+    return str(int(number))
+
+
+def _masked_scalar(value: str) -> str | None:
+    digits = _number_digits(value)
+    if digits is not None:
+        # Numeric slots must stay numeric; the cell itself carries the masked text.
+        return "0" if sensitive_spans(digits) else None
+    masked = mask(value)
+    return masked if masked != value else None
+
+
+def _read_package(data: bytes) -> ZipFile:
+    try:
+        archive = ZipFile(io.BytesIO(data))
+        total = sum(info.file_size for info in archive.infolist())
+    except (BadZipFile, OSError, ValueError) as exc:
+        raise UnreadableDocument(UNREADABLE) from exc
+    if total > MAX_UNCOMPRESSED_BYTES:
+        raise ValueError("This document is too large to check.")
+    return archive
+
+
+def _rewrite_package(data: bytes, edit: Any) -> tuple[bytes, int]:
+    """Apply `edit(name, root) -> (count, changed)` to every XML part."""
+    count = 0
+    out = io.BytesIO()
+    with _read_package(data) as source, ZipFile(out, "w", ZIP_DEFLATED) as target:
+        for info in source.infolist():
+            content = source.read(info.filename)
+            if info.filename.endswith((".xml", ".rels")) and not info.filename.startswith(
+                "docProps/"
+            ):
+                try:
+                    root = _parse(content)
+                except etree.XMLSyntaxError as exc:
+                    raise UnreadableDocument(UNREADABLE) from exc
+                found, changed = edit(info.filename, root)
+                count += found
+                if changed:
+                    content = _serialize(root)
+            target.writestr(info, content)
+    return strip_office_extras(out.getvalue()), count
 
 
 # ---------------------------------------------------------------- DOCX
@@ -89,139 +240,99 @@ def _w(tag: str) -> str:
     return f"{{{W_NS}}}{tag}"
 
 
-def _mask_paragraph(paragraph: Any, tag: str) -> int:
-    nodes = [
-        node
-        for node in paragraph.iter(_w(tag))
-        if next(node.iterancestors(_w("p")), None) is paragraph
-    ]
-    text = "".join(node.text or "" for node in nodes)
-    spans = sensitive_spans(text)
-    if not spans:
-        return 0
-    nodes[0].text = mask(text)
-    nodes[0].set(f"{{{XML_NS}}}space", "preserve")
-    for node in nodes[1:]:
-        node.text = ""
-    return len(spans)
-
-
-def _mask_tree(root: Any) -> int:
+def _docx_edit(name: str, root: Any) -> tuple[int, bool]:
+    if name.endswith(".rels") or name.startswith(SWEEP_EXCLUDED):
+        return 0, False
+    paragraphs = list(root.iter(_w("p")))
+    if not paragraphs:
+        return 0, _sweep(root)
     count = 0
-    for paragraph in list(root.iter(_w("p"))):
-        for tag in ("t", "delText"):
-            count += _mask_paragraph(paragraph, tag)
-    return count
-
-
-def _word_parts(document: Any) -> list[Any]:
-    return [
-        part
-        for part in document.part.package.iter_parts()
-        if str(part.partname).startswith("/word/") and str(part.partname).endswith(".xml")
-    ]
+    for paragraph in paragraphs:
+        for tag in ("t", "delText", "instrText"):
+            nodes = [
+                node
+                for node in paragraph.iter(_w(tag))
+                if next(node.iterancestors(_w("p")), None) is paragraph
+            ]
+            if nodes:
+                count += mask_text_nodes(nodes)
+    return count, count > 0
 
 
 def _sanitize_docx(data: bytes) -> DocumentResult:
-    import docx
-
-    try:
-        document = docx.Document(io.BytesIO(data))
-        count = 0
-        for part in _word_parts(document):
-            element = getattr(part, "_element", None)
-            if element is not None:
-                count += _mask_tree(element)
-                continue
-            blob = getattr(part, "blob", b"")
-            if blob and b"<w:p" in blob:
-                root = etree.fromstring(blob)
-                changed = _mask_tree(root)
-                if changed:
-                    part._blob = etree.tostring(root, xml_declaration=True, encoding="UTF-8")
-                    count += changed
-        props = document.core_properties
-        for field in (
-            "author",
-            "last_modified_by",
-            "comments",
-            "keywords",
-            "subject",
-            "title",
-            "category",
-            "identifier",
-            "content_status",
-            "language",
-            "version",
-        ):
-            setattr(props, field, "")
-        out = io.BytesIO()
-        document.save(out)
-        return DocumentResult(strip_office_extras(out.getvalue()), count, "NOT_APPLICABLE")
-    except Exception as exc:  # python-docx raises assorted errors on malformed packages
-        raise UnreadableDocument(UNREADABLE) from exc
+    output, count = _rewrite_package(data, _docx_edit)
+    return DocumentResult(output, count, "NOT_APPLICABLE")
 
 
 # ---------------------------------------------------------------- XLSX
 
+S_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+HEADER_FOOTER = {"oddHeader", "evenHeader", "firstHeader", "oddFooter", "evenFooter", "firstFooter"}
 
-def _mask_cell_value(value: Any) -> str | None:
-    if isinstance(value, bool):
-        return None
-    if isinstance(value, str):
-        masked = mask(value)
-        return masked if masked != value else None
-    if isinstance(value, int | float):
-        if isinstance(value, float):
-            if not value.is_integer():
-                return None
-            value = int(value)
-        digits = str(value)
-        if sensitive_spans(digits):
-            return mask(digits)
-    return None
+
+def _s(tag: str) -> str:
+    return f"{{{S_NS}}}{tag}"
+
+
+def _text_nodes(container: Any) -> list[Any]:
+    """<t> nodes of a string item, skipping phonetic guides (<rPh>)."""
+    return [
+        node
+        for node in container.iter(_s("t"))
+        if not any(_localname(parent) == "rPh" for parent in node.iterancestors())
+    ]
+
+
+def _mask_cells(root: Any) -> int:
+    count = 0
+    for cell in root.iter(_s("c")):
+        kind = cell.get("t")
+        if kind == "inlineStr":
+            inline = cell.find(_s("is"))
+            if inline is not None:
+                count += mask_text_nodes(_text_nodes(inline))
+            continue
+        if cell.find(_s("f")) is not None or kind not in (None, "n"):
+            continue
+        value = cell.find(_s("v"))
+        digits = _number_digits(value.text or "") if value is not None else None
+        if value is None or digits is None or not sensitive_spans(digits):
+            continue
+        inline = etree.Element(_s("is"))
+        text = etree.SubElement(inline, _s("t"))
+        text.text = mask(digits)
+        value.addprevious(inline)
+        cell.remove(value)
+        cell.set("t", "inlineStr")
+        count += 1
+    return count
+
+
+def _xlsx_edit(name: str, root: Any) -> tuple[int, bool]:
+    if name.endswith(".rels") or name.startswith(SWEEP_EXCLUDED):
+        return 0, False
+    local = _localname(root)
+    if local == "sst":
+        count = sum(mask_text_nodes(_text_nodes(item)) for item in root.iter(_s("si")))
+        return count, count > 0
+    if local == "worksheet":
+        count = _mask_cells(root)
+        for element in root.iter():
+            if _localname(element) in HEADER_FOOTER and element.text:
+                masked = mask(element.text)
+                if masked != element.text:
+                    element.text = masked
+                    count += 1
+        return count, count > 0
+    if local == "comments":
+        count = sum(mask_text_nodes(_text_nodes(comment)) for comment in root.iter(_s("comment")))
+        return count, count > 0
+    return 0, _sweep(root)
 
 
 def _sanitize_xlsx(data: bytes) -> DocumentResult:
-    import openpyxl
-
-    try:
-        workbook = openpyxl.load_workbook(io.BytesIO(data))
-        count = 0
-        for sheet in workbook.worksheets:
-            for row in sheet.iter_rows():
-                for cell in row:
-                    if cell.data_type == "f":
-                        continue
-                    masked = _mask_cell_value(cell.value)
-                    if masked is not None:
-                        cell.value = masked
-                        count += 1
-                    if cell.comment is not None:
-                        comment_text = mask(cell.comment.text)
-                        if comment_text != cell.comment.text:
-                            cell.comment.text = comment_text
-                            count += 1
-        props = workbook.properties
-        for field in (
-            "creator",
-            "lastModifiedBy",
-            "title",
-            "subject",
-            "description",
-            "keywords",
-            "category",
-            "identifier",
-            "contentStatus",
-            "language",
-            "version",
-        ):
-            setattr(props, field, "")
-        out = io.BytesIO()
-        workbook.save(out)
-        return DocumentResult(strip_office_extras(out.getvalue()), count, "NOT_APPLICABLE")
-    except Exception as exc:  # openpyxl raises assorted errors on malformed files
-        raise UnreadableDocument(UNREADABLE) from exc
+    output, count = _rewrite_package(data, _xlsx_edit)
+    return DocumentResult(output, count, "NOT_APPLICABLE")
 
 
 # ---------------------------------------------------------------- PDF
@@ -387,6 +498,13 @@ def _sanitize_pdf(data: bytes) -> DocumentResult:
 
 
 def sanitize_document(data: bytes, suffix: str) -> DocumentResult:
+    from domains.issues.services import masking_rules_cached
+
+    with masking_rules_cached():
+        return _sanitize_document(data, suffix)
+
+
+def _sanitize_document(data: bytes, suffix: str) -> DocumentResult:
     suffix = suffix.lower()
     if suffix == ".docx":
         return _sanitize_docx(data)

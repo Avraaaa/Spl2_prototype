@@ -27,7 +27,9 @@ then dead). Only the HTTP status or error type is stored, never the URL.
 node scripts/dev.mjs alerts     # check_sla_alerts, then process_outbox
 ```
 
-Run it on a schedule, e.g. every 15 minutes with Windows Task Scheduler:
+`node scripts/dev.mjs` already runs this every 15 minutes (`ALERTS_INTERVAL_MINUTES`) while the app
+is running. On a server that is not started through the launcher, schedule it, e.g. every 15
+minutes with Windows Task Scheduler:
 
 ```
 schtasks /Create /SC MINUTE /MO 15 /TN "DataSoft alerts" /TR "cmd /c cd /d D:\Spl2_prototype && node scripts/dev.mjs alerts"
