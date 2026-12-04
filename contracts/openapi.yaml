@@ -346,6 +346,119 @@ paths:
               schema:
                 $ref: '#/components/schemas/PortalUser'
           description: ''
+  /api/alert-channels/:
+    get:
+      operationId: alert_channels_list
+      tags:
+      - alerts
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlertChannel'
+          description: ''
+    post:
+      operationId: alert_channels_create
+      tags:
+      - alerts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlertChannelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlertChannelRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlertChannelRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertChannel'
+          description: ''
+  /api/alert-channels/{id}/:
+    patch:
+      operationId: alert_channels_partial_update
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - alerts
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertChannelRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertChannelRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedAlertChannelRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertChannel'
+          description: ''
+    delete:
+      operationId: alert_channels_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - alerts
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/alert-channels/{id}/test/:
+    post:
+      operationId: alert_channels_test_create
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - alerts
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertTestResult'
+          description: ''
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertTestResult'
+          description: ''
   /api/attachments/{id}/download/:
     get:
       operationId: attachments_download_retrieve
@@ -2533,6 +2646,77 @@ components:
           default: false
       required:
       - version
+    AlertChannel:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 80
+        kind:
+          $ref: '#/components/schemas/AlertChannelKindEnum'
+        webhook_hint:
+          type: string
+          readOnly: true
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventsEnum'
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - created_at
+      - events
+      - id
+      - kind
+      - name
+      - webhook_hint
+    AlertChannelKindEnum:
+      enum:
+      - discord
+      - slack
+      type: string
+      description: |-
+        * `discord` - Discord
+        * `slack` - Slack
+    AlertChannelRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        kind:
+          $ref: '#/components/schemas/AlertChannelKindEnum'
+        webhook_url:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 500
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventsEnum'
+        is_active:
+          type: boolean
+      required:
+      - events
+      - kind
+      - name
+      - webhook_url
+    AlertTestResult:
+      type: object
+      properties:
+        detail:
+          type: string
+      required:
+      - detail
     Analytics:
       type: object
       description: Structured analytics payload; component sections are intentionally
@@ -3297,6 +3481,16 @@ components:
       required:
       - duplicate_feedback
       - label_feedback
+    EventsEnum:
+      enum:
+      - created
+      - escalated
+      - sla_breached
+      type: string
+      description: |-
+        * `created` - created
+        * `escalated` - escalated
+        * `sla_breached` - sla_breached
     FeedbackRequestRequest:
       type: object
       properties:
@@ -3719,14 +3913,6 @@ components:
           type: integer
           minimum: 1
           nullable: true
-    KindEnum:
-      enum:
-      - DATASOFT
-      - BANK
-      type: string
-      description: |-
-        * `DATASOFT` - DataSoft
-        * `BANK` - Client bank
     LabelResponse:
       type: object
       properties:
@@ -3986,7 +4172,7 @@ components:
           maxLength: 20
         kind:
           allOf:
-          - $ref: '#/components/schemas/KindEnum'
+          - $ref: '#/components/schemas/OrganizationKindEnum'
           readOnly: true
         contact_email:
           oneOf:
@@ -4030,6 +4216,14 @@ components:
       - first_invalid_sequence
       - name
       - valid
+    OrganizationKindEnum:
+      enum:
+      - DATASOFT
+      - BANK
+      type: string
+      description: |-
+        * `DATASOFT` - DataSoft
+        * `BANK` - Client bank
     OrganizationRequest:
       type: object
       properties:
@@ -4064,12 +4258,32 @@ components:
           type: string
           maxLength: 20
         kind:
-          $ref: '#/components/schemas/KindEnum'
+          $ref: '#/components/schemas/OrganizationKindEnum'
       required:
       - code
       - id
       - kind
       - name
+    PatchedAlertChannelRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        kind:
+          $ref: '#/components/schemas/AlertChannelKindEnum'
+        webhook_url:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 500
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventsEnum'
+        is_active:
+          type: boolean
     PatchedIssueDraftEditRequest:
       type: object
       properties:

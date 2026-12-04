@@ -23,6 +23,7 @@ import { StagesAdminPage } from '../features/workflow/StagesAdminPage';
 import { AdminFrame, WorkflowSettingsPage } from '../features/tenants/AdminFrame';
 import { UsersAdminPage } from '../features/tenants/UsersAdminPage';
 import { LabelAdminPage } from '../features/tenants/LabelAdminPage';
+import { AlertsAdminPage } from '../features/tenants/AlertsAdminPage';
 import { IntelligenceAdminPage } from '../features/tenants/IntelligenceAdminPage';
 import { Shell } from './Shell';
 
@@ -76,6 +77,7 @@ export function App() {
       <Route path="/admin/intelligence" element={page(() => <AdminFrame><IntelligenceAdminPage /></AdminFrame>)} />
       <Route path="/admin/settings" element={page(() => <AdminFrame><WorkflowSettingsPage /></AdminFrame>)} />
       {/* ANCHOR P8-T2 routes (audit log) */}
+      <Route path="/admin/alerts" element={page(() => <AdminFrame><AlertsAdminPage /></AdminFrame>)} />
       <Route path="/admin/audit" element={page(() => <AdminFrame><AuditLogPage /></AdminFrame>)} />
       <Route path="*" element={<Navigate to={landingFor(user ?? null)} replace />} />
     </Routes>

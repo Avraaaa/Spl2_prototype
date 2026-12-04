@@ -1525,6 +1525,43 @@
         "The preview endpoint reports the hidden count for documents and the UI shows it before upload.",
         "Tests build synthetic documents in code; fake OCR."
       ]
+    },
+    {
+      "id": "P10-T6",
+      "phase": 10,
+      "title": "Discord/Slack alerts for new, escalated and SLA-breached requests through the outbox",
+      "req": [
+        "N-22",
+        "EX-05"
+      ],
+      "depends_on": [
+        "P10-T5"
+      ],
+      "allow": [
+        "services/api/domains/notifications/",
+        "services/api/config/settings.py",
+        "services/api/tests/",
+        "apps/web/src/features/tenants/",
+        "apps/web/src/app/App.tsx",
+        "contracts/",
+        "apps/web/src/api/generated/",
+        "scripts/dev.mjs",
+        "docs/alerts.md"
+      ],
+      "gates": [
+        "node scripts/validate-repo.mjs",
+        "node scripts/dev.mjs manage makemigrations --check --dry-run",
+        "node scripts/check-contract.mjs",
+        "node scripts/dev.mjs lint",
+        "node scripts/dev.mjs test"
+      ],
+      "acceptance": [
+        "AlertChannel (discord|slack, webhook URL, events, active) managed only by DataSoft Admin; the URL is write-only, validated to the platform HTTPS webhook host/path, and never returned, logged or copied into outbox rows.",
+        "OutboxMessage gains a webhook channel; the worker POSTs JSON with retries/backoff and stores only status codes or exception types.",
+        "Triggers: SUBMITTED -> created; VERIFICATION_FAILED and REOPENED -> escalated; check_sla_alerts queues one alert per missed response due date or tentative delivery date.",
+        "One formatter per platform; messages carry only reference, title, priority and link; Discord mentions disabled and Slack control sequences escaped.",
+        "Admin page with Send test; tests with a fake transport."
+      ]
     }
   ]
 }

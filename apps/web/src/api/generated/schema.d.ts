@@ -180,6 +180,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/alert-channels/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["alert_channels_list"];
+        put?: never;
+        post: operations["alert_channels_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alert-channels/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["alert_channels_destroy"];
+        options?: never;
+        head?: never;
+        patch: operations["alert_channels_partial_update"];
+        trace?: never;
+    };
+    "/api/alert-channels/{id}/test/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["alert_channels_test_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attachments/{id}/download/": {
         parameters: {
             query?: never;
@@ -1321,6 +1369,32 @@ export interface components {
             /** @default false */
             tentative_delivery_later: boolean;
         };
+        AlertChannel: {
+            readonly id: number;
+            name: string;
+            kind: components["schemas"]["AlertChannelKindEnum"];
+            readonly webhook_hint: string;
+            events: components["schemas"]["EventsEnum"][];
+            is_active?: boolean;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        /**
+         * @description * `discord` - Discord
+         *     * `slack` - Slack
+         * @enum {string}
+         */
+        AlertChannelKindEnum: "discord" | "slack";
+        AlertChannelRequest: {
+            name: string;
+            kind: components["schemas"]["AlertChannelKindEnum"];
+            webhook_url: string;
+            events: components["schemas"]["EventsEnum"][];
+            is_active?: boolean;
+        };
+        AlertTestResult: {
+            detail: string;
+        };
         /** @description Structured analytics payload; component sections are intentionally extensible. */
         Analytics: {
             kpis: {
@@ -1620,6 +1694,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * @description * `created` - created
+         *     * `escalated` - escalated
+         *     * `sla_breached` - sla_breached
+         * @enum {string}
+         */
+        EventsEnum: "created" | "escalated" | "sla_breached";
         FeedbackRequestRequest: {
             kind: string;
             accepted: boolean;
@@ -1771,12 +1852,6 @@ export interface components {
             related_request?: number | null;
             recurring_of?: number | null;
         };
-        /**
-         * @description * `DATASOFT` - DataSoft
-         *     * `BANK` - Client bank
-         * @enum {string}
-         */
-        KindEnum: "DATASOFT" | "BANK";
         LabelResponse: {
             id: number;
             name: string;
@@ -1863,7 +1938,7 @@ export interface components {
             readonly id: number;
             name: string;
             code: string;
-            readonly kind: components["schemas"]["KindEnum"];
+            readonly kind: components["schemas"]["OrganizationKindEnum"];
             contact_email?: string;
             readonly contact_email_placeholder: boolean;
             readonly is_active: boolean;
@@ -1876,6 +1951,12 @@ export interface components {
             code: string;
             name: string;
         };
+        /**
+         * @description * `DATASOFT` - DataSoft
+         *     * `BANK` - Client bank
+         * @enum {string}
+         */
+        OrganizationKindEnum: "DATASOFT" | "BANK";
         OrganizationRequest: {
             name: string;
             code: string;
@@ -1885,7 +1966,14 @@ export interface components {
             readonly id: number;
             name: string;
             code: string;
-            kind: components["schemas"]["KindEnum"];
+            kind: components["schemas"]["OrganizationKindEnum"];
+        };
+        PatchedAlertChannelRequest: {
+            name?: string;
+            kind?: components["schemas"]["AlertChannelKindEnum"];
+            webhook_url?: string;
+            events?: components["schemas"]["EventsEnum"][];
+            is_active?: boolean;
         };
         PatchedIssueDraftEditRequest: {
             title?: string;
@@ -2514,6 +2602,126 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortalUser"];
+                };
+            };
+        };
+    };
+    alert_channels_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertChannel"][];
+                };
+            };
+        };
+    };
+    alert_channels_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertChannelRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AlertChannelRequest"];
+                "multipart/form-data": components["schemas"]["AlertChannelRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertChannel"];
+                };
+            };
+        };
+    };
+    alert_channels_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    alert_channels_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAlertChannelRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedAlertChannelRequest"];
+                "multipart/form-data": components["schemas"]["PatchedAlertChannelRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertChannel"];
+                };
+            };
+        };
+    };
+    alert_channels_test_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertTestResult"];
+                };
+            };
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertTestResult"];
                 };
             };
         };

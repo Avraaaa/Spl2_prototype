@@ -18,6 +18,7 @@ const SECTIONS = [
   // ANCHOR P8-T2 admin section (audit log)
   { to: '/admin/settings', label: 'Workflow settings' },
   { to: '/admin/stages', label: 'Workflow stages' },
+  { to: '/admin/alerts', label: 'Team chat alerts' },
 ];
 
 /** Administrator-only sub-navigation wrapped around each admin page. */

@@ -111,6 +111,9 @@ def notify_issue_event(event: IssueEvent) -> None:
             body=body,
             key=f"issue-event:{event.pk}",
         )
+    from .alerts import queue_issue_event_alerts
+
+    queue_issue_event_alerts(event)
 
 
 def notify_comment(comment) -> None:

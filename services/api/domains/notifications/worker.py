@@ -119,3 +119,73 @@ def process_due(*, limit: int = 100) -> int:
         if _send_claimed(message.pk, lease, max_attempts=max_attempts):
             processed += 1
     return processed
+
+
+def _send_webhook_claimed(message_id: int, lease: datetime, *, max_attempts: int) -> bool:
+    """Deliver one claimed team chat alert while its row stays locked (as for email)."""
+    from . import alerts
+
+    with transaction.atomic():
+        current = (
+            OutboxMessage.objects.select_for_update(of=("self",))
+            .select_related("alert_channel")
+            .get(pk=message_id)
+        )
+        if current.locked_until != lease or current.status == OutboxMessage.Status.SENT:
+            return False
+        channel = current.alert_channel
+        current.attempts += 1
+        current.locked_until = None
+        if channel is None or not channel.is_active:
+            current.status = OutboxMessage.Status.DEAD
+            current.last_error = "ChannelInactive"
+        else:
+            try:
+                alerts.post_webhook(channel.webhook_url, current.payload["body"])
+            except Exception as exc:
+                # WebhookError text is a status code; other exceptions keep only their type.
+                error = str(exc) if isinstance(exc, alerts.WebhookError) else type(exc).__name__
+                current.status = (
+                    OutboxMessage.Status.DEAD
+                    if current.attempts >= max_attempts
+                    else OutboxMessage.Status.FAILED
+                )
+                current.next_attempt_at = timezone.now() + alerts.retry_delay(current.attempts)
+                current.last_error = error.replace(channel.webhook_url, "[webhook]")[:200]
+            else:
+                current.status = OutboxMessage.Status.SENT
+                current.last_error = ""
+        current.save(
+            update_fields=["attempts", "status", "next_attempt_at", "locked_until", "last_error"]
+        )
+        return True
+
+
+def process_due_webhooks(*, limit: int = 100) -> int:
+    """Send due Discord/Slack alerts; independent of the email switch."""
+    if not getattr(settings, "ALERT_WEBHOOKS_ENABLED", True):
+        return 0
+    processed = 0
+    max_attempts = max(1, int(getattr(settings, "OUTBOX_MAX_ATTEMPTS", 5)))
+    lease_seconds = max(1, int(getattr(settings, "OUTBOX_LEASE_SECONDS", 60)))
+    for _ in range(limit):
+        now = timezone.now()
+        with transaction.atomic():
+            message = (
+                OutboxMessage.objects.select_for_update(skip_locked=True)
+                .filter(
+                    channel=OutboxMessage.Channel.WEBHOOK,
+                    status__in=[OutboxMessage.Status.PENDING, OutboxMessage.Status.FAILED],
+                    next_attempt_at__lte=now,
+                )
+                .filter(Q(locked_until__isnull=True) | Q(locked_until__lte=now))
+                .first()
+            )
+            if message is None:
+                break
+            lease = now + timedelta(seconds=lease_seconds)
+            message.locked_until = lease
+            message.save(update_fields=["locked_until"])
+        if _send_webhook_claimed(message.pk, lease, max_attempts=max_attempts):
+            processed += 1
+    return processed

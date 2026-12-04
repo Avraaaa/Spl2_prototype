@@ -9,6 +9,7 @@
  *   node scripts/dev.mjs test        Django + FastAPI + web checks
  *   node scripts/dev.mjs lint        ruff check, ruff format --check, mypy
  *   node scripts/dev.mjs purge-attachments [--dry-run]  delete files of attachments past retention
+ *   node scripts/dev.mjs alerts      queue SLA-breach alerts and send due Discord/Slack/email outbox rows
  *   node scripts/dev.mjs manage ...  any manage.py command
  *   node scripts/dev.mjs pytest ...  Django pytest with dev env (default: services/api/tests)
  *
@@ -102,6 +103,7 @@ async function sequence(list, childEnv = env) {
 
 const [cmd = 'all', ...rest] = process.argv.slice(2);
 if (cmd === 'manage') await sequence([manage(...rest)]);
+else if (cmd === 'alerts') await sequence([manage('check_sla_alerts'), manage('process_outbox')]);
 else if (cmd === 'purge-attachments') await sequence([manage('purge_expired_attachments', ...rest)]);
 else if (cmd === 'pytest') await sequence([[...api, 'pytest', ...(rest.length ? rest : ['-q', 'services/api/tests'])]], hermeticEnv);
 else if (cmd === 'all') {
@@ -112,4 +114,4 @@ else if (cmd === 'all') {
   process.on('SIGINT', stop);
   for (const c of children) c.on('exit', code => { if (code) console.error(`a service exited with ${code}`); });
 } else if (commands[cmd]) await sequence(commands[cmd], ['test', 'lint'].includes(cmd) ? hermeticEnv : env);
-else { console.error(`Unknown command ${cmd}. Use: all|api|web|ml|migrate|seed|test|lint|manage|purge-attachments`); process.exit(2); }
+else { console.error(`Unknown command ${cmd}. Use: all|api|web|ml|migrate|seed|test|lint|manage|purge-attachments|alerts`); process.exit(2); }

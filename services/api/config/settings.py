@@ -102,6 +102,9 @@ PASSWORD_RESET_TTL_MINUTES = int(os.getenv("PASSWORD_RESET_TTL_MINUTES", "30"))
 PASSWORD_RESET_RATE_PER_MINUTE = int(os.getenv("PASSWORD_RESET_RATE_PER_MINUTE", "5"))
 NOTIFICATION_EMAIL_ENABLED = os.getenv("NOTIFICATION_EMAIL_ENABLED", "1") == "1"
 VERIFICATION_REMINDER_DAYS = int(os.getenv("VERIFICATION_REMINDER_DAYS", "3"))
+# Discord/Slack alerts: outbox delivery, plus a best-effort immediate send after commit.
+ALERT_WEBHOOKS_ENABLED = os.getenv("ALERT_WEBHOOKS_ENABLED", "1") == "1"
+ALERT_WEBHOOKS_IMMEDIATE = os.getenv("ALERT_WEBHOOKS_IMMEDIATE", "1") == "1"
 OUTBOX_MAX_ATTEMPTS = int(os.getenv("OUTBOX_MAX_ATTEMPTS", "5"))
 OUTBOX_LEASE_SECONDS = int(os.getenv("OUTBOX_LEASE_SECONDS", "60"))
 LOGIN_RATE_PER_MINUTE = int(os.getenv("LOGIN_RATE_PER_MINUTE", "10"))
@@ -133,6 +136,8 @@ SPECTACULAR_SETTINGS = {
             ("in_progress", "In progress"),
             ("done", "Done"),
         ],
+        "AlertChannelKindEnum": [("discord", "Discord"), ("slack", "Slack")],
+        "OrganizationKindEnum": [("DATASOFT", "DataSoft"), ("BANK", "Client bank")],
     },
 }
 SESSION_COOKIE_HTTPONLY = True

@@ -19,10 +19,32 @@ class Notification(models.Model):
         ordering = ["-created_at", "-id"]
 
 
+class AlertChannel(models.Model):
+    """A DataSoft-owned team chat webhook (Discord or Slack) for operational alerts.
+
+    The webhook URL is a credential: it is never returned by the API.
+    """
+
+    class Kind(models.TextChoices):
+        DISCORD = "discord", "Discord"
+        SLACK = "slack", "Slack"
+
+    name = models.CharField(max_length=80)
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    webhook_url = models.URLField(max_length=500)
+    events = models.JSONField(default=list)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+
+
 class OutboxMessage(models.Model):
     class Channel(models.TextChoices):
         EMAIL = "email", "Email"
         IN_APP = "in_app", "In app"
+        WEBHOOK = "webhook", "Team chat webhook"
 
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
@@ -31,7 +53,12 @@ class OutboxMessage(models.Model):
         DEAD = "dead", "Dead"
 
     channel = models.CharField(max_length=8, choices=Channel.choices)
-    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True
+    )
+    alert_channel = models.ForeignKey(
+        AlertChannel, on_delete=models.SET_NULL, null=True, blank=True, related_name="messages"
+    )
     payload = models.JSONField(default=dict)
     idempotency_key = models.CharField(max_length=200, unique=True)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.PENDING)
