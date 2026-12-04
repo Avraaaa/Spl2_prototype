@@ -440,13 +440,15 @@ tbody tr:hover { background: #f8fbff; }
 .task-filters label { min-width: 0; }
 .task-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 14px; }
 .task-column { min-width: 0; min-height: 250px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: #eef2f7; transition: background .15s, border-color .15s; }
-.task-column.can-drop { border-color: #93c5fd; }
+.task-column.is-drop-target { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent); }
 .task-column header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
 .task-column header h2 { margin: 0; font-size: .98rem; }
 .task-count { min-width: 26px; padding: 1px 8px; border-radius: 99px; background: var(--gray-100); text-align: center; font-weight: 700; }
 .task-column-body { min-height: 180px; display: grid; align-content: start; gap: 10px; padding: 10px; }
-.task-column-body > div[draggable="true"] { cursor: grab; }
-.task-column-body > div[draggable="true"]:active { cursor: grabbing; }
+.task-board-item { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; gap: 5px; }
+.task-drag-handle { position: sticky; top: 8px; width: 24px; height: 32px; padding: 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); cursor: grab; touch-action: none; }
+.task-drag-handle:active { cursor: grabbing; }
+.task-board-item .task-card { min-width: 0; }
 .task-column-empty { margin: 0; padding: 20px 8px; border: 1px dashed var(--gray-300); border-radius: var(--radius-sm); color: var(--muted); text-align: center; }
 .task-card { display: grid; gap: 8px; min-width: 0; padding: 13px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
 .task-card.is-dragging { opacity: .45; outline: 2px dashed var(--primary); }

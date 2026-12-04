@@ -21,6 +21,10 @@ export function moveTask(tasks: Task[], id: number, status: TaskStatus): Task[] 
   return tasks.map(task => task.id === id ? { ...task, status } : task);
 }
 
+export function shouldMoveTask(current: TaskStatus, target: TaskStatus): boolean {
+  return current !== target;
+}
+
 export function rollbackTaskMove(_current: Task[], previous: Task[]): Task[] {
   return previous;
 }
