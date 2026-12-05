@@ -158,3 +158,18 @@ class ChangeUsernameSerializer(serializers.Serializer[Any]):
 class ErrorSerializer(serializers.Serializer[Any]):
     detail = serializers.CharField()
     code = serializers.CharField(required=False)
+
+
+class MobileTokenSerializer(serializers.Serializer[Any]):
+    user = PortalUserSerializer()
+    token = serializers.CharField()
+    expires_at = serializers.DateTimeField()
+
+
+class DeviceTokenSerializer(serializers.Serializer[Any]):
+    platform = serializers.ChoiceField(choices=["ANDROID", "IOS"])
+    token = serializers.CharField(max_length=255)
+
+
+class DeviceTokenUnregisterSerializer(serializers.Serializer[Any]):
+    token = serializers.CharField(max_length=255)

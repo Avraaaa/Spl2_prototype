@@ -16,5 +16,12 @@ urlpatterns = [
     path("auth/change-username/", api.ChangeUsernameView.as_view(), name="auth-change-username"),
     path("auth/forgot-password/", api.ForgotPasswordView.as_view(), name="auth-forgot-password"),
     path("auth/reset-password/", api.ResetPasswordView.as_view(), name="auth-reset-password"),
+    path("auth/mobile/login/", api.MobileLoginView.as_view(), name="auth-mobile-login"),
+    path("auth/mobile/logout/", api.MobileLogoutView.as_view(), name="auth-mobile-logout"),
+    path(
+        "auth/mobile/device-token/",
+        api.DeviceTokenView.as_view(),
+        name="auth-mobile-device-token",
+    ),
     path("", include(router.urls)),
 ]

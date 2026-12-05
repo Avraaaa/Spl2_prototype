@@ -521,6 +521,67 @@ export interface paths {
         patch: operations["auth_me_partial_update"];
         trace?: never;
     };
+    "/api/auth/mobile/device-token/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Register or unregister this device's push token. Never returns or logs push
+         *     payload content; the token itself is an opaque FCM/APNs identifier.
+         */
+        post: operations["auth_mobile_device_token_create"];
+        /**
+         * @description Register or unregister this device's push token. Never returns or logs push
+         *     payload content; the token itself is an opaque FCM/APNs identifier.
+         */
+        delete: operations["auth_mobile_device_token_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/mobile/login/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Password login for the mobile app: issues a revocable bearer token instead of a
+         *     session cookie. Not CSRF-protected because it carries no ambient browser credential.
+         */
+        post: operations["auth_mobile_login_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/mobile/logout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Idempotent: revokes only the bearer token presented on this request. */
+        post: operations["auth_mobile_logout_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/reset-password/": {
         parameters: {
             query?: never;
@@ -1911,6 +1972,10 @@ export interface components {
             is_overdue: boolean;
             response_due_date: string;
         };
+        DeviceTokenRequest: {
+            platform: components["schemas"]["PlatformEnum"];
+            token: string;
+        };
         DisplayColorsResponse: {
             labels: {
                 [key: string]: string;
@@ -2155,6 +2220,12 @@ export interface components {
             replacement?: string;
             is_active?: boolean;
         };
+        MobileToken: {
+            user: components["schemas"]["PortalUser"];
+            token: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
         Module: {
             readonly id: number;
             readonly product: number;
@@ -2320,6 +2391,12 @@ export interface components {
             reopen_days?: number;
             attachment_retention_days?: number;
         };
+        /**
+         * @description * `ANDROID` - ANDROID
+         *     * `IOS` - IOS
+         * @enum {string}
+         */
+        PlatformEnum: "ANDROID" | "IOS";
         Policy: {
             readonly id: number;
             organization?: number | null;
@@ -3576,6 +3653,99 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PortalUser"];
                 };
+            };
+        };
+    };
+    auth_mobile_device_token_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceTokenRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["DeviceTokenRequest"];
+                "multipart/form-data": components["schemas"]["DeviceTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_mobile_device_token_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    auth_mobile_login_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LoginRequest"];
+                "multipart/form-data": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MobileToken"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    auth_mobile_logout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

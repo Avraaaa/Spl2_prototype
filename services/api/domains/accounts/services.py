@@ -18,11 +18,20 @@ from django.utils.html import escape
 from domains.tenants.models import Organization, OrganizationKind
 from domains.tenants.selectors import portal_organization
 
-from .models import Account, AccountEvent, Membership, PasswordResetToken
+from .models import (
+    Account,
+    AccountEvent,
+    DevicePlatform,
+    DeviceToken,
+    Membership,
+    MobileToken,
+    PasswordResetToken,
+)
 from .roles import BANK_ROLES, DATASOFT_ROLES, Role
 
 LOGIN_RATE_PER_MINUTE: int = settings.LOGIN_RATE_PER_MINUTE
 TEMPORARY_PASSWORD_TTL = timedelta(hours=settings.TEMPORARY_PASSWORD_TTL_HOURS)
+MOBILE_TOKEN_TTL = timedelta(days=settings.MOBILE_TOKEN_TTL_DAYS)
 
 
 def roles_of(user: User) -> list[str]:
@@ -239,8 +248,48 @@ def deactivate_user(actor: User, user: User) -> User:
         raise ValidationError("Administrators cannot deactivate themselves.")
     user.is_active = False  # ModelBackend then rejects the live session and new logins
     user.save(update_fields=["is_active"])
+    revoke_all_mobile_tokens(user)
+    DeviceToken.objects.filter(user=user).delete()
     _event(actor, user, "USER_DEACTIVATED", contact_email=user.account.organization.contact_email)
     return user
+
+
+@transaction.atomic
+def issue_mobile_token(user: User) -> tuple[MobileToken, str]:
+    """Returns the token row and the raw bearer value to hand to the client exactly once."""
+    raw = secrets.token_urlsafe(32)
+    now = timezone.now()
+    token = MobileToken.objects.create(
+        user=user, token_hash=sha256(raw.encode()).hexdigest(), expires_at=now + MOBILE_TOKEN_TTL
+    )
+    _event(user, user, "MOBILE_TOKEN_ISSUED")
+    return token, raw
+
+
+def revoke_mobile_token(user: User, token: MobileToken) -> None:
+    if token.user_id != user.pk:
+        raise PermissionDenied("Token does not belong to this user.")
+    MobileToken.objects.filter(pk=token.pk, revoked_at__isnull=True).update(
+        revoked_at=timezone.now()
+    )
+
+
+def revoke_all_mobile_tokens(user: User) -> None:
+    MobileToken.objects.filter(user=user, revoked_at__isnull=True).update(revoked_at=timezone.now())
+    _event(None, user, "MOBILE_TOKENS_REVOKED")
+
+
+def register_device_token(user: User, *, platform: str, token: str) -> DeviceToken:
+    DevicePlatform(platform)  # raises ValueError for an unknown platform
+    DeviceToken.objects.filter(token=token).exclude(user=user).delete()
+    device_token, _created = DeviceToken.objects.update_or_create(
+        user=user, token=token, defaults={"platform": platform}
+    )
+    return device_token
+
+
+def unregister_device_token(user: User, *, token: str) -> None:
+    DeviceToken.objects.filter(user=user, token=token).delete()
 
 
 @transaction.atomic

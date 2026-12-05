@@ -10,6 +10,7 @@ paths:
       - admin
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -37,6 +38,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -69,6 +71,7 @@ paths:
               $ref: '#/components/schemas/PatchedOrganizationRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -95,6 +98,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -126,6 +130,7 @@ paths:
               $ref: '#/components/schemas/PatchedProductColorWriteRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -158,6 +163,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -172,6 +178,7 @@ paths:
       - admin
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -197,6 +204,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -216,6 +224,7 @@ paths:
       - admin
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -243,6 +252,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -264,6 +274,7 @@ paths:
       - admin
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -285,6 +296,7 @@ paths:
       - admin
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -306,6 +318,7 @@ paths:
       - admin
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -339,6 +352,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -353,6 +367,7 @@ paths:
       - alerts
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -380,6 +395,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -411,6 +427,7 @@ paths:
               $ref: '#/components/schemas/PatchedAlertChannelRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -430,6 +447,7 @@ paths:
       - alerts
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '204':
           description: No response body
@@ -446,6 +464,7 @@ paths:
       - alerts
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -479,6 +498,7 @@ paths:
       - announcements
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -506,6 +526,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -537,6 +558,7 @@ paths:
               $ref: '#/components/schemas/PatchedAnnouncementRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -556,6 +578,7 @@ paths:
       - announcements
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -572,6 +595,7 @@ paths:
       - announcements
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -594,6 +618,7 @@ paths:
       - attachments
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -620,6 +645,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -634,6 +660,7 @@ paths:
       - audit
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -672,6 +699,7 @@ paths:
       - audit
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -692,6 +720,7 @@ paths:
       - audit
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -727,6 +756,7 @@ paths:
       - audit
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -742,6 +772,7 @@ paths:
       - audit
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -769,6 +800,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -795,6 +827,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -809,6 +842,7 @@ paths:
       - auth
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       - {}
       responses:
         '204':
@@ -832,6 +866,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       - {}
       responses:
         '202':
@@ -855,6 +890,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       - {}
       responses:
         '200':
@@ -879,6 +915,7 @@ paths:
       - auth
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       - {}
       responses:
         '204':
@@ -890,6 +927,7 @@ paths:
       - auth
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -914,6 +952,7 @@ paths:
               $ref: '#/components/schemas/PatchedProfileUpdateRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -921,6 +960,94 @@ paths:
               schema:
                 $ref: '#/components/schemas/PortalUser'
           description: ''
+  /api/auth/mobile/device-token/:
+    post:
+      operationId: auth_mobile_device_token_create
+      description: |-
+        Register or unregister this device's push token. Never returns or logs push
+        payload content; the token itself is an opaque FCM/APNs identifier.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceTokenRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeviceTokenRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeviceTokenRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - mobileTokenAuth: []
+      responses:
+        '204':
+          description: No response body
+    delete:
+      operationId: auth_mobile_device_token_destroy
+      description: |-
+        Register or unregister this device's push token. Never returns or logs push
+        payload content; the token itself is an opaque FCM/APNs identifier.
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - mobileTokenAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/auth/mobile/login/:
+    post:
+      operationId: auth_mobile_login_create
+      description: |-
+        Password login for the mobile app: issues a revocable bearer token instead of a
+        session cookie. Not CSRF-protected because it carries no ambient browser credential.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - mobileTokenAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MobileToken'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          description: ''
+  /api/auth/mobile/logout/:
+    post:
+      operationId: auth_mobile_logout_create
+      description: 'Idempotent: revokes only the bearer token presented on this request.'
+      tags:
+      - auth
+      security:
+      - mobileTokenAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
   /api/auth/reset-password/:
     post:
       operationId: auth_reset_password_create
@@ -940,6 +1067,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       - {}
       responses:
         '204':
@@ -957,6 +1085,7 @@ paths:
       - products
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -984,6 +1113,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -998,6 +1128,7 @@ paths:
       - display-colors
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1035,6 +1166,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1055,6 +1187,7 @@ paths:
       - feedback
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1080,6 +1213,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -1099,6 +1233,7 @@ paths:
       - feedback
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1167,6 +1302,7 @@ paths:
       - issues
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1193,6 +1329,7 @@ paths:
               $ref: '#/components/schemas/IssueWriteRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -1213,6 +1350,7 @@ paths:
       - issues
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1243,6 +1381,7 @@ paths:
               $ref: '#/components/schemas/PatchedIssueDraftEditRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1262,6 +1401,7 @@ paths:
       - issues
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '204':
           description: No response body
@@ -1290,6 +1430,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1322,6 +1463,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1342,6 +1484,7 @@ paths:
       - attachments
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1372,6 +1515,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -1404,6 +1548,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1424,6 +1569,7 @@ paths:
       - comments
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1457,6 +1603,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -1489,6 +1636,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1514,6 +1662,7 @@ paths:
       - workflow
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1546,6 +1695,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1566,6 +1716,7 @@ paths:
       - internal
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1599,6 +1750,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -1619,6 +1771,7 @@ paths:
       - privacy
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1651,6 +1804,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1683,6 +1837,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1715,6 +1870,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1747,6 +1903,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1778,6 +1935,7 @@ paths:
               $ref: '#/components/schemas/SubmitRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1810,6 +1968,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1842,6 +2001,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1856,6 +2016,7 @@ paths:
       - workflow
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1893,6 +2054,7 @@ paths:
       - workflow
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1907,6 +2069,7 @@ paths:
       - privacy
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1934,6 +2097,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -1965,6 +2129,7 @@ paths:
               $ref: '#/components/schemas/PatchedMaskingPatternRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -1991,6 +2156,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2005,6 +2171,7 @@ paths:
       - workflow
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2029,6 +2196,7 @@ paths:
               $ref: '#/components/schemas/PatchedWorkflowSettingsRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2043,6 +2211,7 @@ paths:
       - macros
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2070,6 +2239,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -2090,6 +2260,7 @@ paths:
       - macros
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2120,6 +2291,7 @@ paths:
               $ref: '#/components/schemas/PatchedReplyTemplateEditRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2139,6 +2311,7 @@ paths:
       - macros
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '204':
           description: No response body
@@ -2167,6 +2340,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2181,6 +2355,7 @@ paths:
       - notifications
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2203,6 +2378,7 @@ paths:
       - notifications
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2217,6 +2393,7 @@ paths:
       - notifications
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2231,6 +2408,7 @@ paths:
       - notifications
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2245,6 +2423,7 @@ paths:
       - products
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2284,6 +2463,7 @@ paths:
       - reports
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2298,6 +2478,7 @@ paths:
       - reports
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2314,6 +2495,7 @@ paths:
       - reports
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2351,6 +2533,7 @@ paths:
       - reports
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2390,6 +2573,7 @@ paths:
       - reports
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2428,6 +2612,7 @@ paths:
       - reports
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2465,6 +2650,7 @@ paths:
       - reports
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2486,6 +2672,7 @@ paths:
       - search
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2512,6 +2699,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2526,6 +2714,7 @@ paths:
       - search
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2552,6 +2741,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -2566,6 +2756,7 @@ paths:
       - search
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2593,6 +2784,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -2624,6 +2816,7 @@ paths:
               $ref: '#/components/schemas/PatchedLabelWriteRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2650,6 +2843,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2664,6 +2858,7 @@ paths:
       - search
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2679,6 +2874,7 @@ paths:
       - search
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2712,6 +2908,7 @@ paths:
               $ref: '#/components/schemas/PatchedTopicReviewRequestRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2731,6 +2928,7 @@ paths:
       - sla
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2745,6 +2943,7 @@ paths:
       - sla
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2772,6 +2971,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -2792,6 +2992,7 @@ paths:
       - sla
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2823,6 +3024,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2853,6 +3055,7 @@ paths:
               $ref: '#/components/schemas/PatchedPolicyRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2872,6 +3075,7 @@ paths:
       - sla
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '204':
           description: No response body
@@ -2887,6 +3091,7 @@ paths:
       - sla
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2901,6 +3106,7 @@ paths:
       - tasks
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2928,6 +3134,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -2948,6 +3155,7 @@ paths:
       - tasks
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2978,6 +3186,7 @@ paths:
               $ref: '#/components/schemas/PatchedTaskEditRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -2998,6 +3207,7 @@ paths:
       - internal
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -3031,6 +3241,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -3045,6 +3256,7 @@ paths:
       - workflow
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -3072,6 +3284,7 @@ paths:
         required: true
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '201':
           content:
@@ -3103,6 +3316,7 @@ paths:
               $ref: '#/components/schemas/PatchedIssueStageRequest'
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '200':
           content:
@@ -3122,6 +3336,7 @@ paths:
       - workflow
       security:
       - cookieAuth: []
+      - mobileTokenAuth: []
       responses:
         '204':
           description: No response body
@@ -4034,6 +4249,18 @@ components:
       - submission_date
       - tentative_delivery_date
       - title
+    DeviceTokenRequest:
+      type: object
+      properties:
+        platform:
+          $ref: '#/components/schemas/PlatformEnum'
+        token:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+      - platform
+      - token
     DisplayColorsResponse:
       type: object
       properties:
@@ -4682,6 +4909,20 @@ components:
       required:
       - name
       - pattern
+    MobileToken:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/PortalUser'
+        token:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - expires_at
+      - token
+      - user
     Module:
       type: object
       properties:
@@ -5163,6 +5404,14 @@ components:
           type: integer
           maximum: 3650
           minimum: 1
+    PlatformEnum:
+      enum:
+      - ANDROID
+      - IOS
+      type: string
+      description: |-
+        * `ANDROID` - ANDROID
+        * `IOS` - IOS
     Policy:
       type: object
       properties:
@@ -6056,3 +6305,6 @@ components:
       type: apiKey
       in: cookie
       name: sessionid
+    mobileTokenAuth:
+      type: http
+      scheme: bearer

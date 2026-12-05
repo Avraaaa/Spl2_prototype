@@ -24,13 +24,17 @@ from domains.tenants.models import Organization
 from domains.tenants.selectors import authorized_rows, portal_organization
 
 from . import services
+from .mobile_auth import MobileTokenAuthentication
 from .permissions import HasPortalAccount, IsDataSoftAdmin, PasswordChangeCompleted
 from .serializers import (
     ChangePasswordSerializer,
     ChangeUsernameSerializer,
+    DeviceTokenSerializer,
+    DeviceTokenUnregisterSerializer,
     ErrorSerializer,
     ForgotPasswordSerializer,
     LoginSerializer,
+    MobileTokenSerializer,
     OrganizationSerializer,
     PortalUserSerializer,
     ProfileUpdateSerializer,
@@ -39,6 +43,8 @@ from .serializers import (
     TemporaryCredentialSerializer,
     UserCreateSerializer,
 )
+
+MOBILE_PERMISSIONS = [IsAuthenticated, HasPortalAccount, PasswordChangeCompleted]
 
 INVALID = {"detail": "Invalid username or password.", "code": "invalid_credentials"}
 # Explicit lists replace DRF defaults, so the first-login gate must be repeated here.
@@ -228,6 +234,77 @@ class ResetPasswordView(APIView):
             )
         except DjangoValidationError as exc:
             raise _translate(exc) from exc
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class MobileLoginView(APIView):
+    """Password login for the mobile app: issues a revocable bearer token instead of a
+    session cookie. Not CSRF-protected because it carries no ambient browser credential."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "login"
+
+    @extend_schema(
+        request=LoginSerializer,
+        responses={200: MobileTokenSerializer, 401: ErrorSerializer},
+        tags=["auth"],
+    )
+    def post(self, request: Request) -> Response:
+        data = LoginSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = authenticate(
+            request,
+            username=data.validated_data["username"],
+            password=data.validated_data["password"],
+        )
+        if user is None or portal_organization(user) is None:
+            return Response(INVALID, status=status.HTTP_401_UNAUTHORIZED)
+        if services.temporary_credential_expired(user):
+            return Response(
+                {
+                    "detail": "Temporary password expired. Ask an administrator for a reset.",
+                    "code": "temporary_credential_expired",
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        token, raw = services.issue_mobile_token(user)
+        body = {"user": user, "token": raw, "expires_at": token.expires_at}
+        return Response(MobileTokenSerializer(body).data)
+
+
+class MobileLogoutView(APIView):
+    """Idempotent: revokes only the bearer token presented on this request."""
+
+    authentication_classes = [MobileTokenAuthentication]
+    permission_classes = [AllowAny]
+
+    @extend_schema(request=None, responses={204: None}, tags=["auth"])
+    def post(self, request: Request) -> Response:
+        auth = request.auth
+        if request.user.is_authenticated and auth is not None:
+            services.revoke_mobile_token(request.user, auth)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class DeviceTokenView(APIView):
+    """Register or unregister this device's push token. Never returns or logs push
+    payload content; the token itself is an opaque FCM/APNs identifier."""
+
+    permission_classes = MOBILE_PERMISSIONS
+
+    @extend_schema(request=DeviceTokenSerializer, responses={204: None}, tags=["auth"])
+    def post(self, request: Request) -> Response:
+        data = DeviceTokenSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        services.register_device_token(request.user, **data.validated_data)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @extend_schema(request=DeviceTokenUnregisterSerializer, responses={204: None}, tags=["auth"])
+    def delete(self, request: Request) -> Response:
+        data = DeviceTokenUnregisterSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        services.unregister_device_token(request.user, **data.validated_data)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
