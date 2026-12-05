@@ -1,7 +1,9 @@
-import { useMe, useMobileLogin, useMobileLogout, type PortalUser } from '@datasoft/shared-api';
+import { useMe, useMobileLogin, useMobileLogout, useRegisterDeviceToken, useUnregisterDeviceToken, type PortalUser } from '@datasoft/shared-api';
 import { router } from 'expo-router';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { currentDevicePlatform, getDeviceToken } from '../notifications/pushNotifications';
 import { setActiveToken } from './apiToken';
+import { authenticateAsync, isBiometricLockAvailable } from './biometricLock';
 import { clearToken, loadToken, saveToken } from './tokenStorage';
 
 type AuthState = {
@@ -12,28 +14,53 @@ type AuthState = {
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   loginError: string | null;
+  /** False only while a returning session is waiting on a biometric prompt (see biometricLock.ts). */
+  isUnlocked: boolean;
+  unlock: () => Promise<boolean>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [isReady, setIsReady] = useState(false);
+  const [isUnlocked, setIsUnlocked] = useState(true);
   const [loginError, setLoginError] = useState<string | null>(null);
-  const me = useMe(isReady);
+  const me = useMe(isReady && isUnlocked);
   const loginMutation = useMobileLogin();
   const logoutMutation = useMobileLogout();
+  const registerDeviceToken = useRegisterDeviceToken();
+  const unregisterDeviceToken = useUnregisterDeviceToken();
+  const deviceTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    loadToken().then(token => {
+    loadToken().then(async token => {
       if (!active) return;
       setActiveToken(token);
+      if (token && (await isBiometricLockAvailable())) setIsUnlocked(false);
       setIsReady(true);
     });
     return () => {
       active = false;
     };
   }, []);
+
+  async function registerPush(): Promise<void> {
+    try {
+      const token = await getDeviceToken();
+      if (!token) return;
+      deviceTokenRef.current = token;
+      await registerDeviceToken.mutateAsync({ platform: currentDevicePlatform(), token });
+    } catch {
+      // Push registration is best-effort; a failure here must never block sign-in.
+    }
+  }
+
+  const signedIn = Boolean(me.data);
+  useEffect(() => {
+    if (isReady && isUnlocked && signedIn) void registerPush();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady, isUnlocked, signedIn]);
 
   async function login(username: string, password: string): Promise<void> {
     setLoginError(null);
@@ -56,17 +83,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // ignored — local state is cleared below regardless
     } finally {
+      if (deviceTokenRef.current) {
+        try {
+          await unregisterDeviceToken.mutateAsync(deviceTokenRef.current);
+        } catch {
+          // best-effort — the server-side token also expires with the revoked session
+        }
+        deviceTokenRef.current = null;
+      }
       await clearToken();
       setActiveToken(null);
+      setIsUnlocked(true);
     }
+  }
+
+  async function unlock(): Promise<boolean> {
+    const success = await authenticateAsync();
+    if (success) setIsUnlocked(true);
+    return success;
   }
 
   const value: AuthState = {
     isReady,
-    user: isReady ? me.data : undefined,
+    user: isReady && isUnlocked ? me.data : undefined,
     login,
     logout,
     loginError,
+    isUnlocked,
+    unlock,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

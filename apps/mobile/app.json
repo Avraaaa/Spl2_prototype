@@ -8,7 +8,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Use Face ID to quickly unlock the DataSoft Portal app.",
+        "NSPhotoLibraryUsageDescription": "Allow DataSoft Portal to attach photos to a service request."
+      }
     },
     "android": {
       "adaptiveIcon": {
