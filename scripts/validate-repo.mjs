@@ -23,6 +23,6 @@ for (const task of tasks.tasks) {
 const rows = read('docs/traceability.csv').trim().split(/\r?\n/).slice(1);
 const reqIds = new Set(rows.map(row => row.split(',')[0]));
 assert(reqIds.size === 55, `Expected 55 requirement IDs, found ${reqIds.size}`);
-for (const section of ['apps/web','services/api','services/ml','infra']) assert(existsSync(join(root,section,'AGENTS.template.md')));
+for (const section of ['apps/web','apps/mobile','services/api','services/ml','infra']) assert(existsSync(join(root,section,'AGENTS.template.md')));
 JSON.parse(read('.claude/settings.json'));
 console.log(`PASS: ${required.length} required files, ${seen.size} ordered tasks, ${reqIds.size} requirement IDs; uv policy and gitignore verified.`);

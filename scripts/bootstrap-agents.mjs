@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
-const dirs = ['', 'apps/web', 'services/api', 'services/ml', 'infra'];
+const dirs = ['', 'apps/web', 'apps/mobile', 'services/api', 'services/ml', 'infra'];
 for (const dir of dirs) {
   const input = join(root, dir, 'AGENTS.template.md');
   const output = join(root, dir, 'AGENTS.md');
@@ -13,4 +13,4 @@ for (const dir of dirs) {
   }
   if (!process.argv.includes('--check')) writeFileSync(output, source);
 }
-console.log(process.argv.includes('--check') ? 'Local agent files are in sync' : 'Generated 5 ignored AGENTS.md files from tracked templates.');
+console.log(process.argv.includes('--check') ? 'Local agent files are in sync' : `Generated ${dirs.length} ignored AGENTS.md files from tracked templates.`);
