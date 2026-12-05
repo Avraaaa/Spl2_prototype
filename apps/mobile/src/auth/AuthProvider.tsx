@@ -1,4 +1,5 @@
 import { useMe, useMobileLogin, useMobileLogout, useRegisterDeviceToken, useUnregisterDeviceToken, type PortalUser } from '@datasoft/shared-api';
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { currentDevicePlatform, getDeviceToken } from '../notifications/pushNotifications';
@@ -31,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const registerDeviceToken = useRegisterDeviceToken();
   const unregisterDeviceToken = useUnregisterDeviceToken();
   const deviceTokenRef = useRef<string | null>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     let active = true;
@@ -94,6 +96,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await clearToken();
       setActiveToken(null);
       setIsUnlocked(true);
+      // No persistent query cache (phone_app.md): drop every cached response so the next
+      // sign-in on this device never shows a prior account's data.
+      queryClient.clear();
     }
   }
 
