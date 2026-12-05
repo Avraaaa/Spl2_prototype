@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRequireAuth } from '../../src/auth/AuthProvider';
 import { StatusBadge } from '../../src/issues/StatusBadge';
+import { WorkflowActions } from '../../src/issues/WorkflowActions';
 
 type Issue = components['schemas']['Issue'];
 type IssueEvent = components['schemas']['IssueEvent'];
@@ -113,6 +114,8 @@ export default function IssueDetailScreen() {
       <Text style={styles.meta}>
         {typeLabel(row.request_type)} · {priorityLabel(row.priority)} · {row.organization_name}
       </Text>
+
+      <WorkflowActions issue={row} user={user} />
 
       <Section title="Description">
         <Text style={styles.body}>{row.description || 'No description yet.'}</Text>

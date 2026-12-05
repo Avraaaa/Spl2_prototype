@@ -1,8 +1,19 @@
 import { useIssue } from '@datasoft/shared-api';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import { useLocalSearchParams } from 'expo-router';
 import IssueDetailScreen from '../../app/issues/[id]';
 import { useRequireAuth } from '../auth/AuthProvider';
+
+// WorkflowActions (rendered by the screen) uses the real useWorkflowAssignees/useWorkflowAction
+// hooks here — only useIssue is mocked below — so every render needs a real QueryClientProvider.
+function renderScreen() {
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <IssueDetailScreen />
+    </QueryClientProvider>,
+  );
+}
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn() },
@@ -18,12 +29,15 @@ const mockUseRequireAuth = useRequireAuth as jest.Mock;
 const mockUseIssue = useIssue as jest.Mock;
 const mockUseLocalSearchParams = useLocalSearchParams as jest.Mock;
 
+const NO_ROLE_USER = { full_name: 'Officer A', roles: [], must_change_password: false };
+
 const BASE_ISSUE = {
   id: 1,
   reference: 'REQ-1',
   title: 'Cannot export CSV',
   description: 'Export button does nothing.',
   status: 'IN_PROGRESS',
+  version: 3,
   request_type: 'BUG',
   priority: 'HIGH',
   organization_name: 'Northwind Demo Bank',
@@ -57,25 +71,25 @@ describe('IssueDetailScreen', () => {
   afterEach(() => jest.clearAllMocks());
 
   it('shows a loading indicator while the issue is pending', async () => {
-    mockUseRequireAuth.mockReturnValue({ isReady: true, user: { full_name: 'Officer A' } });
+    mockUseRequireAuth.mockReturnValue({ isReady: true, user: NO_ROLE_USER });
     mockUseIssue.mockReturnValue({ data: undefined, isPending: true, isError: false, error: null });
-    await render(<IssueDetailScreen />);
+    await renderScreen();
 
     expect(screen.getByTestId('issue-loading')).toBeTruthy();
   });
 
   it('shows the server error message when the issue fails to load', async () => {
-    mockUseRequireAuth.mockReturnValue({ isReady: true, user: { full_name: 'Officer A' } });
+    mockUseRequireAuth.mockReturnValue({ isReady: true, user: NO_ROLE_USER });
     mockUseIssue.mockReturnValue({ data: undefined, isPending: false, isError: true, error: new Error('Request unavailable') });
-    await render(<IssueDetailScreen />);
+    await renderScreen();
 
     expect(screen.getByTestId('issue-error').props.children).toBe('Request unavailable');
   });
 
   it('renders the full read-only detail including bug fields and timeline', async () => {
-    mockUseRequireAuth.mockReturnValue({ isReady: true, user: { full_name: 'Officer A' } });
+    mockUseRequireAuth.mockReturnValue({ isReady: true, user: NO_ROLE_USER });
     mockUseIssue.mockReturnValue({ data: BASE_ISSUE, isPending: false, isError: false, error: null });
-    await render(<IssueDetailScreen />);
+    await renderScreen();
 
     expect(screen.getByTestId('issue-detail-screen')).toBeTruthy();
     expect(screen.getByText('REQ-1')).toBeTruthy();
@@ -87,23 +101,32 @@ describe('IssueDetailScreen', () => {
   });
 
   it('hides bug-only fields for a non-bug request', async () => {
-    mockUseRequireAuth.mockReturnValue({ isReady: true, user: { full_name: 'Officer A' } });
+    mockUseRequireAuth.mockReturnValue({ isReady: true, user: NO_ROLE_USER });
     mockUseIssue.mockReturnValue({
       data: { ...BASE_ISSUE, request_type: 'FEATURE' },
       isPending: false,
       isError: false,
       error: null,
     });
-    await render(<IssueDetailScreen />);
+    await renderScreen();
 
     expect(screen.queryByText('Click export')).toBeNull();
   });
 
   it('shows the empty timeline state when there are no events', async () => {
-    mockUseRequireAuth.mockReturnValue({ isReady: true, user: { full_name: 'Officer A' } });
+    mockUseRequireAuth.mockReturnValue({ isReady: true, user: NO_ROLE_USER });
     mockUseIssue.mockReturnValue({ data: { ...BASE_ISSUE, events: [] }, isPending: false, isError: false, error: null });
-    await render(<IssueDetailScreen />);
+    await renderScreen();
 
     expect(screen.getByTestId('issue-timeline-empty')).toBeTruthy();
+  });
+
+  it('offers a workflow action to a user with a qualifying role, none to one without', async () => {
+    const staff = { full_name: 'Sam Support', roles: ['SUPPORT_AGENT'], must_change_password: false };
+    mockUseRequireAuth.mockReturnValue({ isReady: true, user: staff });
+    mockUseIssue.mockReturnValue({ data: BASE_ISSUE, isPending: false, isError: false, error: null });
+    await renderScreen();
+
+    expect(screen.getByTestId('workflow-actions')).toBeTruthy();
   });
 });

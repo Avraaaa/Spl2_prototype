@@ -2,32 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import type { components } from '../../api/generated/schema';
+import { availableActions, WORKFLOW_ACTION_LABELS as LABEL, type Action } from '@datasoft/shared-api';
 import { errorMessage } from '../auth/hooks';
 import { hasRole, type PortalUser } from '../auth/roles';
 
+export { availableActions };
+
 type Issue = components['schemas']['Issue'];
-type Action = 'accept' | 'reject' | 'revise-date' | 'assign' | 'start' | 'deliver' | 'verify' | 'fail-verification' | 'close' | 'reopen';
-
-const LABEL: Record<Action, string> = {
-  accept: 'Accept', reject: 'Reject', 'revise-date': 'Revise tentative date',
-  assign: 'Assign or reassign', start: 'Start work', deliver: 'Deliver',
-  verify: 'Verify', 'fail-verification': 'Fail verification', close: 'Close', reopen: 'Reopen',
-};
-
-export function availableActions(issue: Pick<Issue, 'status'>, me: PortalUser): Action[] {
-  const staff = hasRole(me, 'SUPPORT_AGENT') || hasRole(me, 'DATASOFT_ADMIN');
-  const verifier = hasRole(me, 'ISSUE_VERIFIER');
-  switch (issue.status) {
-    case 'SUBMITTED': return staff ? ['accept', 'reject'] : [];
-    case 'ACCEPTED': return staff ? ['assign', 'revise-date'] : [];
-    case 'PENDING': return staff ? ['start', 'assign', 'revise-date'] : [];
-    case 'IN_PROGRESS': return staff ? ['deliver', 'assign', 'revise-date'] : [];
-    case 'AWAITING_VERIFICATION': return verifier ? ['verify', 'fail-verification'] : [];
-    case 'VERIFIED': return staff ? ['close'] : [];
-    case 'CLOSED': return staff || verifier || hasRole(me, 'ISSUE_OFFICER') ? ['reopen'] : [];
-    default: return [];
-  }
-}
 
 function requireIssue(data: Issue | undefined, error: unknown, status: number): Issue {
   if (status === 409) throw new Error('This request was changed by someone else — reload');
