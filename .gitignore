@@ -24,3 +24,6 @@ models/
 CLAUDE.md
 # Research papers (downloaded PDFs, not part of the product)
 papers/
+.idea/
+datasoft.dump
+*.tsbuildinfo

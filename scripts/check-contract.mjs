@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 const root = resolve(import.meta.dirname, '..');
 const write = process.argv.includes('--write');
 const contract = join(root, 'contracts/openapi.yaml');
-const types = join(root, 'apps/web/src/api/generated/schema.d.ts');
+const types = join(root, 'packages/shared-api/src/generated/schema.d.ts');
 // Schema generation imports settings only; it needs no database or real secret.
 const env = { DJANGO_DEBUG: '1', ...process.env };
 const run = (cmd, args) => {

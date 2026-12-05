@@ -9,7 +9,7 @@
     "check": "tsc --noEmit && eslint . && vitest run",
     "test": "vitest run",
     "lint": "eslint .",
-    "generate:api": "openapi-typescript ../../contracts/openapi.yaml -o src/api/generated/schema.d.ts",
+    "generate:api": "npm run --prefix ../../packages/shared-api generate:api",
     "format": "prettier --write src",
     "format:check": "prettier --check src"
   },
@@ -18,7 +18,8 @@
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.0",
     "@tanstack/react-query": "^5.90.0",
-    "openapi-fetch": "^0.15.0"
+    "openapi-fetch": "^0.15.0",
+    "@datasoft/shared-api": "file:../../packages/shared-api"
   },
   "devDependencies": {
     "@types/react": "^19.2.0",
