@@ -23,13 +23,16 @@ jest.mock('../auth/AuthProvider', () => ({ useRequireAuth: jest.fn() }));
 jest.mock('@datasoft/shared-api', () => ({
   ...jest.requireActual('@datasoft/shared-api'),
   useIssue: jest.fn(),
+  useAttachments: jest.fn(() => ({ data: [], isError: false, error: null })),
+  useComments: jest.fn(() => ({ data: [], isError: false, error: null })),
+  usePostComment: jest.fn(() => ({ mutateAsync: jest.fn(), isPending: false, isError: false, error: null })),
 }));
 
 const mockUseRequireAuth = useRequireAuth as jest.Mock;
 const mockUseIssue = useIssue as jest.Mock;
 const mockUseLocalSearchParams = useLocalSearchParams as jest.Mock;
 
-const NO_ROLE_USER = { full_name: 'Officer A', roles: [], must_change_password: false };
+const NO_ROLE_USER = { id: 1, full_name: 'Officer A', roles: [], must_change_password: false };
 
 const BASE_ISSUE = {
   id: 1,
@@ -98,6 +101,8 @@ describe('IssueDetailScreen', () => {
     expect(screen.getByText('Click export')).toBeTruthy(); // bug-only field
     expect(screen.getByText('Priya Dev')).toBeTruthy(); // assignee
     expect(screen.getByText('Work started (Pending → In progress)')).toBeTruthy(); // timeline title
+    expect(screen.getByTestId('attachments-panel')).toBeTruthy();
+    expect(screen.getByTestId('comments-panel')).toBeTruthy();
   });
 
   it('hides bug-only fields for a non-bug request', async () => {
@@ -122,7 +127,7 @@ describe('IssueDetailScreen', () => {
   });
 
   it('offers a workflow action to a user with a qualifying role, none to one without', async () => {
-    const staff = { full_name: 'Sam Support', roles: ['SUPPORT_AGENT'], must_change_password: false };
+    const staff = { id: 2, full_name: 'Sam Support', roles: ['SUPPORT_AGENT'], must_change_password: false };
     mockUseRequireAuth.mockReturnValue({ isReady: true, user: staff });
     mockUseIssue.mockReturnValue({ data: BASE_ISSUE, isPending: false, isError: false, error: null });
     await renderScreen();

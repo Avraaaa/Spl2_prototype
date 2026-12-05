@@ -1,5 +1,6 @@
 import { formatDate, priorityLabel, STATUS_CODES, statusLabel, typeLabel, useIssues } from '@datasoft/shared-api';
 import { router } from 'expo-router';
+import { usePreventScreenCapture } from 'expo-screen-capture';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useRequireAuth } from '../../src/auth/AuthProvider';
@@ -8,6 +9,7 @@ import { StatusBadge } from '../../src/issues/StatusBadge';
 const STATUS_FILTERS = ['', ...STATUS_CODES];
 
 export default function IssueListScreen() {
+  usePreventScreenCapture(); // FLAG_SECURE: request titles/references are client data (phone_app.md security notes)
   const { isReady, user } = useRequireAuth();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');

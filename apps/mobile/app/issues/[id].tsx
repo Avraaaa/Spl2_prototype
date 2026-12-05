@@ -8,9 +8,12 @@ import {
   type components,
 } from '@datasoft/shared-api';
 import { useLocalSearchParams } from 'expo-router';
+import { usePreventScreenCapture } from 'expo-screen-capture';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRequireAuth } from '../../src/auth/AuthProvider';
+import { AttachmentsPanel } from '../../src/issues/AttachmentsPanel';
+import { CommentsPanel } from '../../src/issues/CommentsPanel';
 import { StatusBadge } from '../../src/issues/StatusBadge';
 import { WorkflowActions } from '../../src/issues/WorkflowActions';
 
@@ -72,6 +75,7 @@ function DeliveryInfo({ row }: { row: Issue }) {
 }
 
 export default function IssueDetailScreen() {
+  usePreventScreenCapture(); // FLAG_SECURE: requests carry client data (phone_app.md security notes)
   const { isReady, user } = useRequireAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
   const issue = useIssue(Number(id));
@@ -140,6 +144,14 @@ export default function IssueDetailScreen() {
         ) : (
           row.events.map(event => <TimelineItem key={event.id} event={event} />)
         )}
+      </Section>
+
+      <Section title="Attachments">
+        <AttachmentsPanel issueId={row.id} user={user} />
+      </Section>
+
+      <Section title="Comments">
+        <CommentsPanel issueId={row.id} />
       </Section>
     </ScrollView>
   );

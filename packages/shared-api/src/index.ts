@@ -13,3 +13,6 @@ export * from './format';
 export * from './timeline';
 export * from './workflowActions';
 export * from './workflowHooks';
+export * from './attachments';
+export * from './attachmentsHooks';
+export * from './commentsHooks';
