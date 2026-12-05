@@ -13,9 +13,10 @@ export function errorMessage(error: unknown, fallback = 'Request failed'): strin
   return parts.length ? parts.join(' · ') : fallback;
 }
 
-export function useMe() {
+export function useMe(enabled = true) {
   return useQuery({
     queryKey: ME_KEY,
+    enabled,
     queryFn: async (): Promise<PortalUser | null> => {
       const { data, response } = await getApiClient().GET('/api/auth/me/');
       if (response.status === 401 || response.status === 403) return null;

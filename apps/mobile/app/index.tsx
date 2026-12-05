@@ -1,16 +1,41 @@
-import { STATUS_CODES, statusLabel } from '@datasoft/shared-api';
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAuth } from '../src/auth/AuthProvider';
 
 export default function Home() {
+  const { isReady, user, logout } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    if (isReady && user === null) router.replace('/login');
+  }, [isReady, user]);
+
+  if (!isReady || user === undefined) {
+    return (
+      <View style={styles.container} testID="home-loading">
+        <ActivityIndicator />
+      </View>
+    );
+  }
+  if (!user) return null; // redirecting to /login
+
+  async function onSignOut(): Promise<void> {
+    setSigningOut(true);
+    try {
+      await logout();
+    } finally {
+      setSigningOut(false);
+    }
+  }
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>DataSoft Portal</Text>
-      <Text style={styles.subtitle}>Mobile app scaffold — screens land in later tasks.</Text>
-      {STATUS_CODES.map(code => (
-        <Text key={code}>{statusLabel(code)}</Text>
-      ))}
-      <StatusBar style="auto" />
+    <View style={styles.container} testID="home-screen">
+      <Text style={styles.title}>Welcome, {user.full_name}</Text>
+      <Text style={styles.subtitle}>{user.organization.name}</Text>
+      <Pressable style={styles.button} onPress={onSignOut} disabled={signingOut} testID="logout-button">
+        {signingOut ? <ActivityIndicator color="#1a56db" /> : <Text style={styles.buttonText}>Sign out</Text>}
+      </Pressable>
     </View>
   );
 }
@@ -19,4 +44,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   title: { fontSize: 20, fontWeight: '600' },
   subtitle: { color: '#666', marginBottom: 12 },
+  button: { borderWidth: 1, borderColor: '#1a56db', borderRadius: 8, paddingVertical: 10, paddingHorizontal: 18 },
+  buttonText: { color: '#1a56db', fontWeight: '600' },
 });

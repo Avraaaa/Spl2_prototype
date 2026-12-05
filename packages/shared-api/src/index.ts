@@ -4,6 +4,7 @@ export * from './client';
 export * from './roles';
 export * from './session';
 export * from './authHooks';
+export * from './mobileAuthHooks';
 export * from './issuesHooks';
 export * from './boardModel';
 export * from './analyticsHelpers';
