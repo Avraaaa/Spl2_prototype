@@ -1,4 +1,5 @@
 import { useMe, useMobileLogin, useMobileLogout, type PortalUser } from '@datasoft/shared-api';
+import { router } from 'expo-router';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { setActiveToken } from './apiToken';
 import { clearToken, loadToken, saveToken } from './tokenStorage';
@@ -75,4 +76,16 @@ export function useAuth(): AuthState {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
+}
+
+/** Shared guard for every screen that requires a signed-in user: redirects to /login once the
+ * session is confirmed absent, and tells the caller whether it is still safe to render content. */
+export function useRequireAuth(): { isReady: boolean; user: PortalUser | null | undefined } {
+  const { isReady, user } = useAuth();
+
+  useEffect(() => {
+    if (isReady && user === null) router.replace('/login');
+  }, [isReady, user]);
+
+  return { isReady, user };
 }

@@ -1,5 +1,2 @@
-export const formatDate = (value: string | null | undefined) =>
-  value ? new Date(value).toLocaleDateString() : '—';
-
-export const formatDateTime = (value: string | null | undefined) =>
-  value ? new Date(value).toLocaleString() : '—';
+/** Date formatting now lives in @datasoft/shared-api (used by web and mobile). */
+export { formatDate, formatDateTime } from '@datasoft/shared-api';
